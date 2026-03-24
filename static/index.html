@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Attendance — Face Recognition</title>
+<title>Attendance — Smart Classroom</title>
 <style>
   :root {
     --bg: #0a0f1e;
@@ -18,26 +18,29 @@
     --yellow: #eab308;
     --red: #ef4444;
     --orange: #f97316;
+    --blue: #3b82f6;
+    --cyan: #06b6d4;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
   header h1 { font-size: 18px; font-weight: 700; color: #fff; }
   .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
   .status-label { font-size: 12px; color: var(--muted); }
   .main { display: flex; flex: 1; overflow: hidden; }
 
-  /* Sidebar */
-  .sidebar { width: 280px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
-  .sidebar-right { border-right: none; border-left: 1px solid var(--border); }
-  .section { padding: 16px; border-bottom: 1px solid var(--border); }
-  .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px; }
+  /* Left Sidebar */
+  .sidebar-left { width: 280px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
+  .sidebar-right { width: 340px; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
+  .section { padding: 14px; border-bottom: 1px solid var(--border); }
+  .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
 
   /* Forms */
   input[type=text] { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; color: var(--text); font-size: 13px; outline: none; }
   input[type=text]:focus { border-color: var(--accent); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: opacity 0.15s; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s; }
   .btn:hover { opacity: 0.85; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .btn-primary { background: var(--accent); color: #fff; }
@@ -48,10 +51,10 @@
   .btn-full { width: 100%; margin-top: 8px; }
 
   /* File upload */
-  .upload-area { border: 2px dashed var(--border); border-radius: 8px; padding: 16px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color 0.2s; margin: 8px 0; }
+  .upload-area { border: 2px dashed var(--border); border-radius: 8px; padding: 14px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color 0.2s; margin: 8px 0; font-size: 13px; }
   .upload-area:hover { border-color: var(--accent); color: var(--text); }
   .upload-area input { display: none; }
-  .upload-preview { width: 100%; height: 100px; object-fit: cover; border-radius: 6px; margin-top: 8px; display: none; }
+  .upload-preview { width: 100%; height: 90px; object-fit: cover; border-radius: 6px; margin-top: 6px; display: none; }
 
   /* Person list */
   .person-item { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--card); border-radius: 6px; margin-bottom: 6px; }
@@ -72,24 +75,71 @@
   .alert-badge { background: var(--red); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
 
   /* Session */
-  .session-controls { display: flex; gap: 8px; margin-bottom: 12px; }
-  .session-timer { font-size: 24px; font-weight: 700; text-align: center; color: var(--accent); letter-spacing: 2px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  .session-controls { display: flex; gap: 8px; margin-bottom: 8px; }
+  .session-timer { font-size: 22px; font-weight: 700; text-align: center; color: var(--accent); letter-spacing: 2px; margin: 6px 0; font-variant-numeric: tabular-nums; }
 
-  /* Attendance table */
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th { text-align: left; padding: 6px 8px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; }
-  td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  tr:last-child td { border-bottom: none; }
-  .status-present { color: var(--green); font-size: 16px; }
-  .status-absent { color: var(--muted); font-size: 16px; }
+  /* Record button */
+  .btn-record { background: var(--card); border: 1px solid var(--border); color: var(--text); width: 100%; margin-top: 6px; transition: all 0.2s; }
+  .btn-record.active { background: var(--red); border-color: var(--red); color: #fff; animation: pulse-record 1.5s infinite; }
+  @keyframes pulse-record {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  }
 
-  /* Emotion badges */
-  .emotion { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  /* Engagement gauge */
+  .gauge-container { display: flex; flex-direction: column; align-items: center; padding: 12px 0; }
+  .gauge-ring { position: relative; width: 120px; height: 120px; }
+  .gauge-ring svg { transform: rotate(-90deg); }
+  .gauge-ring circle { fill: none; stroke-width: 8; }
+  .gauge-bg { stroke: var(--border); }
+  .gauge-value { stroke-linecap: round; transition: stroke-dashoffset 0.8s ease, stroke 0.4s ease; }
+  .gauge-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gauge-score { font-size: 28px; font-weight: 800; line-height: 1; }
+  .gauge-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+  /* Student cards */
+  .student-card { background: var(--card); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; transition: background 0.2s; }
+  .student-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .student-name { font-size: 13px; font-weight: 600; flex: 1; }
+  .present-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .present-dot.yes { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  .present-dot.no { background: var(--muted); }
+  .engagement-bar-wrap { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+  .engagement-bar { height: 100%; border-radius: 3px; transition: width 0.6s ease, background 0.4s ease; min-width: 2px; }
+  .student-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mini-indicator { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
+  .mini-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .emotion-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; margin-left: auto; }
   .emotion-happy { background: #14532d; color: #86efac; }
   .emotion-sad { background: #7f1d1d; color: #fca5a5; }
   .emotion-confused { background: #7c2d12; color: #fdba74; }
   .emotion-distracted { background: #713f12; color: #fde047; }
   .emotion-neutral { background: #1e293b; color: #94a3b8; }
+
+  .alert-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; flex-shrink: 0; }
+  @keyframes blink { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+
+  /* Sparkline */
+  .sparkline { display: flex; align-items: flex-end; gap: 1px; height: 12px; margin-top: 4px; }
+  .spark-dot { width: 3px; height: 3px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Tooltip */
+  .student-card { position: relative; }
+  .tooltip { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 11px; white-space: nowrap; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  .student-card:hover .tooltip { display: block; }
+  .tooltip-row { display: flex; justify-content: space-between; gap: 16px; padding: 1px 0; }
+  .tooltip-label { color: var(--muted); }
+
+  /* Modal overlay */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 560px; max-height: 80vh; overflow-y: auto; padding: 24px; }
+  .modal h2 { font-size: 16px; margin-bottom: 12px; }
+  .modal p { font-size: 13px; line-height: 1.6; color: var(--text); white-space: pre-wrap; }
+  .modal .btn { margin-top: 16px; }
+
+  /* Spinner */
+  .spinner { border: 3px solid var(--border); border-top: 3px solid var(--accent); border-radius: 50%; width: 24px; height: 24px; animation: spin 0.8s linear infinite; margin: 8px auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Scrollbar */
   ::-webkit-scrollbar { width: 4px; }
@@ -100,46 +150,45 @@
 <body>
 
 <header>
-  <h1>🎓 Attendance</h1>
+  <h1>🎓 Smart Classroom</h1>
   <div class="status-dot" id="statusDot"></div>
   <span class="status-label" id="statusLabel">Disconnected</span>
 </header>
 
 <div class="main">
-  <!-- LEFT SIDEBAR: Enroll -->
-  <div class="sidebar">
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar-left">
     <div class="section">
       <div class="section-title">Enroll Person</div>
       <input type="text" id="enrollName" placeholder="Full name..." />
-      <div class="upload-area" id="uploadArea" onclick="document.getElementById('photoInput').click()">
-        <div id="uploadText">📷 Click to upload photo or<br/><small>drag & drop</small></div>
+      <div class="upload-area" onclick="document.getElementById('photoInput').click()">
+        <div id="uploadText">📷 Click to upload photo</div>
         <input type="file" id="photoInput" accept="image/*" />
         <img id="uploadPreview" class="upload-preview" />
       </div>
-      <button class="btn btn-primary btn-full" onclick="enrollPerson()">✅ Enroll Person</button>
+      <button class="btn btn-primary btn-full" onclick="enrollPerson()">Enroll</button>
       <button class="btn btn-ghost btn-full" style="margin-top:6px" onclick="captureForEnroll()">📸 Capture from Camera</button>
     </div>
-
     <div class="section" style="flex:1">
       <div class="section-title">Enrolled (<span id="personCount">0</span>)</div>
       <div id="personsList"></div>
     </div>
   </div>
 
-  <!-- CENTER: Camera feed -->
+  <!-- CENTER -->
   <div class="center">
     <div class="camera-container">
       <canvas id="cameraCanvas" width="640" height="480"></canvas>
       <div class="camera-overlay" id="cameraOverlay">Connecting to camera...</div>
     </div>
     <div class="alerts-panel">
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px">⚠️ Attention Alerts</div>
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px">Attention Alerts</div>
       <div id="alertsList"><span style="color:var(--muted);font-size:12px">No alerts</span></div>
     </div>
   </div>
 
-  <!-- RIGHT SIDEBAR: Session + Attendance -->
-  <div class="sidebar sidebar-right">
+  <!-- RIGHT SIDEBAR -->
+  <div class="sidebar-right">
     <div class="section">
       <div class="section-title">Session</div>
       <input type="text" id="sessionName" placeholder="Session name (optional)" style="margin-bottom:8px" />
@@ -148,19 +197,55 @@
         <button class="btn btn-danger" style="flex:1" id="stopBtn" onclick="stopSession()" disabled>■ Stop</button>
       </div>
       <div class="session-timer" id="sessionTimer">00:00:00</div>
+      <button class="btn btn-record" id="recordBtn" onclick="toggleRecording()">🎙️ Record Lesson</button>
     </div>
 
+    <!-- Class Engagement Gauge -->
+    <div class="section">
+      <div class="section-title">Class Engagement</div>
+      <div class="gauge-container">
+        <div class="gauge-ring">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <circle class="gauge-bg" cx="60" cy="60" r="52" />
+            <circle class="gauge-value" id="gaugeArc" cx="60" cy="60" r="52"
+              stroke-dasharray="326.73" stroke-dashoffset="326.73" />
+          </svg>
+          <div class="gauge-text">
+            <div class="gauge-score" id="gaugeScore">0</div>
+            <div class="gauge-label">Average</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Student Cards -->
     <div class="section" style="flex:1;overflow-y:auto">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-        <div class="section-title" style="margin:0">Attendance</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="section-title" style="margin:0">Students</div>
         <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
       </div>
-      <table>
-        <thead><tr><th>Name</th><th>In</th><th>Dur</th><th></th></tr></thead>
-        <tbody id="attendanceBody"></tbody>
-      </table>
-      <div id="noAttendance" style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">No session active</div>
+      <div id="studentCards">
+        <div id="noAttendance" style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">No session active</div>
+      </div>
     </div>
+  </div>
+</div>
+
+<!-- Transcript Modal -->
+<div class="modal-overlay" id="transcriptModal" style="display:none">
+  <div class="modal">
+    <h2>Lesson Transcript</h2>
+    <div id="transcriptSpinner" style="display:none;text-align:center;padding:20px">
+      <div class="spinner"></div>
+      <div style="color:var(--muted);font-size:12px;margin-top:8px">Transcribing audio...</div>
+    </div>
+    <div id="transcriptContent" style="display:none">
+      <div class="section-title" style="margin-bottom:6px">Summary</div>
+      <p id="transcriptSummary" style="margin-bottom:16px;color:var(--cyan)"></p>
+      <div class="section-title" style="margin-bottom:6px">Full Transcript</div>
+      <p id="transcriptText"></p>
+    </div>
+    <button class="btn btn-ghost" onclick="closeTranscriptModal()">Close</button>
   </div>
 </div>
 
@@ -171,32 +256,41 @@ let wsReconnectTimer = null;
 let sessionId = null;
 let sessionStartTime = null;
 let sessionTimerInterval = null;
+let attendanceInterval = null;
 let alerts = [];
 let frameCount = 0;
+let isRecording = false;
+
+// Smoothed display values
+let displayClassAvg = 0;
+let studentDisplayScores = {};  // person_name -> smoothed composite
+const LERP_SPEED = 0.15;
+
+// Emotion sparkline history per student
+let sparklines = {};  // name -> [{color, ts}]
 
 // ── WebSocket ──────────────────────────────────────────────────────────────
 function connectWS() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${proto}//${location.host}/ws/camera`);
   ws.binaryType = 'blob';
-
   ws.onopen = () => {
     setStatus(true);
     document.getElementById('cameraOverlay').style.display = 'none';
   };
-
   ws.onmessage = (e) => {
     const data = JSON.parse(e.data);
     renderFrame(data);
-    if (data.faces) processAlerts(data.faces);
+    if (data.faces) {
+      processAlerts(data.faces);
+      updateEngagementUI(data);
+    }
   };
-
   ws.onclose = () => {
     setStatus(false);
     document.getElementById('cameraOverlay').style.display = 'flex';
     wsReconnectTimer = setTimeout(connectWS, 3000);
   };
-
   ws.onerror = () => ws.close();
 }
 
@@ -227,7 +321,6 @@ function drawFaces(faces) {
     ctx.lineWidth = 2;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
 
-    // Name + confidence
     const label = face.recognized ? `${face.name} (${Math.round(face.confidence * 100)}%)` : 'Unknown';
     ctx.fillStyle = color;
     ctx.fillRect(x1, y1 - 20, ctx.measureText(label).width + 8, 18);
@@ -235,7 +328,18 @@ function drawFaces(faces) {
     ctx.font = '12px sans-serif';
     ctx.fillText(label, x1 + 4, y1 - 6);
 
-    // Emotion badge
+    // Engagement score badge for recognized faces
+    if (face.recognized && face.engagement_score > 0) {
+      const engLabel = `ENG: ${Math.round(face.engagement_score)}`;
+      const engColor = scoreColor(face.engagement_score);
+      const tw = ctx.measureText(engLabel).width + 8;
+      ctx.fillStyle = engColor;
+      ctx.fillRect(x2 - tw, y1 - 20, tw, 18);
+      ctx.fillStyle = '#000';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(engLabel, x2 - tw + 4, y1 - 7);
+    }
+
     if (face.emotion && face.recognized) {
       const emoColors = { happy:'#22c55e', sad:'#ef4444', confused:'#f97316', distracted:'#eab308', neutral:'#94a3b8' };
       ctx.fillStyle = emoColors[face.emotion] || '#94a3b8';
@@ -246,6 +350,134 @@ function drawFaces(faces) {
       ctx.fillText(emoLabel, x1 + 4, y2 + 13);
     }
   });
+}
+
+// ── Engagement UI ──────────────────────────────────────────────────────────
+function scoreColor(score) {
+  if (score >= 80) return 'var(--green)';
+  if (score >= 60) return 'var(--blue)';
+  if (score >= 40) return 'var(--yellow)';
+  return 'var(--red)';
+}
+
+function scoreColorHex(score) {
+  if (score >= 80) return '#22c55e';
+  if (score >= 60) return '#3b82f6';
+  if (score >= 40) return '#eab308';
+  return '#ef4444';
+}
+
+const emoSparkColors = { happy:'#22c55e', sad:'#ef4444', confused:'#f97316', distracted:'#eab308', neutral:'#64748b' };
+
+function updateEngagementUI(data) {
+  const classAvg = data.class_average || 0;
+  // Lerp class average
+  displayClassAvg += (classAvg - displayClassAvg) * LERP_SPEED;
+  updateGauge(displayClassAvg);
+
+  // Build student data from faces + attendance
+  const recognizedFaces = (data.faces || []).filter(f => f.recognized);
+  const now = Date.now();
+
+  recognizedFaces.forEach(face => {
+    const name = face.name;
+    // Update sparkline
+    if (!sparklines[name]) sparklines[name] = [];
+    sparklines[name].push({ color: emoSparkColors[face.emotion] || '#64748b', ts: now });
+    // Keep last 30 seconds (at ~10fps = ~300 entries, trim to last 60)
+    if (sparklines[name].length > 60) sparklines[name] = sparklines[name].slice(-60);
+
+    // Smooth score
+    const target = face.engagement_score || 0;
+    if (!studentDisplayScores[name]) studentDisplayScores[name] = 0;
+    studentDisplayScores[name] += (target - studentDisplayScores[name]) * LERP_SPEED;
+  });
+
+  renderStudentCards(recognizedFaces);
+}
+
+function updateGauge(score) {
+  const circumference = 2 * Math.PI * 52;  // 326.73
+  const offset = circumference * (1 - score / 100);
+  const arc = document.getElementById('gaugeArc');
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = scoreColorHex(score);
+  document.getElementById('gaugeScore').textContent = Math.round(score);
+  document.getElementById('gaugeScore').style.color = scoreColorHex(score);
+}
+
+function renderStudentCards(faces) {
+  if (!sessionId) return;
+  const container = document.getElementById('studentCards');
+  const noEl = document.getElementById('noAttendance');
+
+  if (faces.length === 0 && container.querySelectorAll('.student-card').length === 0) {
+    noEl.style.display = 'block';
+    return;
+  }
+  noEl.style.display = 'none';
+
+  // Merge with existing cards to avoid flicker — update in place
+  const existing = {};
+  container.querySelectorAll('.student-card').forEach(el => {
+    existing[el.dataset.name] = el;
+  });
+
+  faces.forEach(face => {
+    const name = face.name;
+    const score = studentDisplayScores[name] || 0;
+    const bd = face.score_breakdown || {};
+    const emotion = face.emotion || 'neutral';
+
+    let card = existing[name];
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'student-card';
+      card.dataset.name = name;
+      container.appendChild(card);
+    }
+    delete existing[name];
+
+    const sparkDots = (sparklines[name] || []).map(s =>
+      `<div class="spark-dot" style="background:${s.color}"></div>`
+    ).join('');
+
+    card.innerHTML = `
+      <div class="tooltip">
+        <div class="tooltip-row"><span class="tooltip-label">Emotion</span><span>${Math.round(bd.emotion_score || 0)}</span></div>
+        <div class="tooltip-row"><span class="tooltip-label">Attention</span><span>${Math.round(bd.attention_score || 0)}</span></div>
+        <div class="tooltip-row"><span class="tooltip-label">Presence</span><span>${Math.round(bd.presence_score || 0)}</span></div>
+        <div class="tooltip-row"><span class="tooltip-label">Responsive</span><span>${Math.round(bd.responsiveness_score || 0)}</span></div>
+      </div>
+      <div class="student-header">
+        <div class="present-dot yes"></div>
+        <div class="student-name">${name}</div>
+        ${face.alert ? '<div class="alert-indicator"></div>' : ''}
+        <span class="emotion-badge emotion-${emotion}">${emotion}</span>
+      </div>
+      <div class="engagement-bar-wrap">
+        <div class="engagement-bar" style="width:${Math.max(2, score)}%;background:${scoreColorHex(score)}"></div>
+      </div>
+      <div class="student-meta">
+        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.emotion_score)}"></div>EMO</div>
+        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.attention_score)}"></div>ATT</div>
+        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.presence_score)}"></div>PRS</div>
+        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.responsiveness_score)}"></div>RSP</div>
+        <div style="margin-left:auto;font-size:12px;font-weight:700;color:${scoreColorHex(score)}">${Math.round(score)}</div>
+      </div>
+      <div class="sparkline">${sparkDots}</div>
+    `;
+  });
+
+  // Don't remove cards for students who were recently seen (they may just not be in this frame)
+  // Only remove if they've been gone for a while — we leave them for persistence
+}
+
+function miniColor(score) {
+  score = score || 0;
+  if (score >= 70) return '#22c55e';
+  if (score >= 45) return '#eab308';
+  return '#ef4444';
 }
 
 // ── Alerts ─────────────────────────────────────────────────────────────────
@@ -264,7 +496,7 @@ function renderAlerts() {
   const el = document.getElementById('alertsList');
   if (alerts.length === 0) { el.innerHTML = '<span style="color:var(--muted);font-size:12px">No alerts</span>'; return; }
   el.innerHTML = alerts.map(a =>
-    `<div class="alert-item"><span class="alert-badge">⚠️</span><strong>${a.name}</strong> appears <em>${a.emotion}</em> <span style="color:var(--muted);margin-left:auto">${a.time}</span></div>`
+    `<div class="alert-item"><span class="alert-badge">⚠</span><strong>${a.name}</strong> appears <em>${a.emotion}</em> <span style="color:var(--muted);margin-left:auto">${a.time}</span></div>`
   ).join('');
 }
 
@@ -307,7 +539,6 @@ async function captureForEnroll() {
   const name = document.getElementById('enrollName').value.trim();
   if (!name) { alert('Enter a name first'); return; }
 
-  // Capture current canvas frame as blob
   canvas.toBlob(async (blob) => {
     const fd = new FormData();
     fd.append('name', name);
@@ -355,20 +586,49 @@ async function startSession() {
   sessionStartTime = Date.now();
   document.getElementById('startBtn').disabled = true;
   document.getElementById('stopBtn').disabled = false;
+  document.getElementById('noAttendance').textContent = 'Waiting for students...';
   sessionTimerInterval = setInterval(updateTimer, 1000);
-  attendanceInterval = setInterval(loadAttendance, 2000);
+  // Clear previous student data
+  studentDisplayScores = {};
+  sparklines = {};
+  displayClassAvg = 0;
+  updateGauge(0);
+  document.getElementById('studentCards').innerHTML =
+    '<div id="noAttendance" style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">Waiting for students...</div>';
 }
 
 async function stopSession() {
-  await fetch('/attendance/stop', { method: 'POST' });
+  const btn = document.getElementById('stopBtn');
+  btn.disabled = true;
+
+  // If recording, show transcription spinner
+  if (isRecording) {
+    showTranscriptModal(true);
+  }
+
+  const res = await fetch('/attendance/stop', { method: 'POST' });
+  const data = await res.json();
+
+  // If was recording, fetch transcript
+  if (isRecording) {
+    isRecording = false;
+    document.getElementById('recordBtn').classList.remove('active');
+    document.getElementById('recordBtn').textContent = '🎙️ Record Lesson';
+    // Fetch transcript from session
+    const tr = await fetch(`/attendance/sessions/${data.session_id}/transcript`).then(r => r.json());
+    if (tr.transcript) {
+      showTranscriptContent(tr.transcript, tr.summary);
+    } else {
+      closeTranscriptModal();
+    }
+  }
+
   sessionId = null;
   sessionStartTime = null;
   clearInterval(sessionTimerInterval);
-  clearInterval(attendanceInterval);
   document.getElementById('sessionTimer').textContent = '00:00:00';
   document.getElementById('startBtn').disabled = false;
-  document.getElementById('stopBtn').disabled = true;
-  document.getElementById('noAttendance').textContent = 'Session ended';
+  btn.disabled = false;
 }
 
 function updateTimer() {
@@ -380,28 +640,49 @@ function updateTimer() {
   document.getElementById('sessionTimer').textContent = `${h}:${m}:${s}`;
 }
 
-let attendanceInterval = null;
+// ── Recording ──────────────────────────────────────────────────────────────
+async function toggleRecording() {
+  if (!sessionId) { alert('Start a session first'); return; }
+  const btn = document.getElementById('recordBtn');
 
-async function loadAttendance() {
-  if (!sessionId) return;
-  const records = await fetch('/attendance/current').then(r => r.json());
-  const tbody = document.getElementById('attendanceBody');
-  const noEl = document.getElementById('noAttendance');
+  if (!isRecording) {
+    await fetch('/recording/start', { method: 'POST' });
+    isRecording = true;
+    btn.classList.add('active');
+    btn.textContent = '🎙️ Recording...';
+  } else {
+    btn.disabled = true;
+    btn.textContent = '🎙️ Stopping...';
+    showTranscriptModal(true);
+    const res = await fetch('/recording/stop', { method: 'POST' });
+    const data = await res.json();
+    isRecording = false;
+    btn.classList.remove('active');
+    btn.textContent = '🎙️ Record Lesson';
+    btn.disabled = false;
+    if (data.transcript) {
+      showTranscriptContent(data.transcript, data.summary);
+    } else {
+      closeTranscriptModal();
+    }
+  }
+}
 
-  if (records.length === 0) { tbody.innerHTML = ''; noEl.style.display = 'block'; return; }
-  noEl.style.display = 'none';
+function showTranscriptModal(loading) {
+  document.getElementById('transcriptModal').style.display = 'flex';
+  document.getElementById('transcriptSpinner').style.display = loading ? 'block' : 'none';
+  document.getElementById('transcriptContent').style.display = loading ? 'none' : 'block';
+}
 
-  tbody.innerHTML = records.map(r => {
-    const dur = r.duration_seconds;
-    const durStr = dur < 60 ? `${dur}s` : `${Math.floor(dur/60)}m ${dur%60}s`;
-    const firstStr = new Date(r.first_seen + 'Z').toLocaleTimeString();
-    return `<tr>
-      <td>${r.name}</td>
-      <td>${firstStr}</td>
-      <td>${durStr}</td>
-      <td class="${r.present ? 'status-present' : 'status-absent'}">${r.present ? '✅' : '⭕'}</td>
-    </tr>`;
-  }).join('');
+function showTranscriptContent(text, summary) {
+  document.getElementById('transcriptSpinner').style.display = 'none';
+  document.getElementById('transcriptContent').style.display = 'block';
+  document.getElementById('transcriptSummary').textContent = summary || '';
+  document.getElementById('transcriptText').textContent = text || '';
+}
+
+function closeTranscriptModal() {
+  document.getElementById('transcriptModal').style.display = 'none';
 }
 
 async function exportCSV() {

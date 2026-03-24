@@ -24,7 +24,8 @@ class FaceEngine:
         result = []
         for face in faces:
             bbox = [int(x) for x in face.bbox]
-            result.append({"bbox": bbox, "embedding": face.embedding})
+            pose = [float(x) for x in face.pose] if hasattr(face, 'pose') else None
+            result.append({"bbox": bbox, "embedding": face.embedding, "pose": pose})
         return result
 
     def match_embedding(self, query: np.ndarray, enrolled: list, threshold: float = 0.45):
