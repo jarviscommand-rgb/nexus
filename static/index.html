@@ -1,506 +1,1956 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Attendance — Smart Classroom</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS — Classroom Intelligence HUD</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600;700;800&display=swap');
+
   :root {
-    --bg: #0a0f1e;
-    --surface: #111827;
-    --card: #1a2235;
-    --border: #2a3550;
-    --accent: #3b82f6;
-    --accent2: #6366f1;
-    --text: #e2e8f0;
-    --muted: #64748b;
-    --green: #22c55e;
-    --yellow: #eab308;
-    --red: #ef4444;
-    --orange: #f97316;
-    --blue: #3b82f6;
-    --cyan: #06b6d4;
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0, 212, 255, 0.3);
+    --green: #00ff88;
+    --green-dim: rgba(0, 255, 136, 0.3);
+    --red: #ff3366;
+    --red-dim: rgba(255, 51, 102, 0.3);
+    --blue: #4d8eff;
+    --blue-dim: rgba(77, 142, 255, 0.3);
+    --amber: #ffaa00;
+    --amber-dim: rgba(255, 170, 0, 0.3);
+    --bg-glass: rgba(8, 12, 30, 0.55);
+    --border-glass: rgba(0, 212, 255, 0.12);
+    --text-primary: #e8edf5;
+    --text-secondary: rgba(200, 215, 240, 0.6);
+    --font-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', monospace;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  header h1 { font-size: 18px; font-weight: 700; color: #fff; }
-  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
-  .status-label { font-size: 12px; color: var(--muted); }
-  .main { display: flex; flex: 1; overflow: hidden; }
-
-  /* Left Sidebar */
-  .sidebar-left { width: 280px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
-  .sidebar-right { width: 340px; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
-  .section { padding: 14px; border-bottom: 1px solid var(--border); }
-  .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
-
-  /* Forms */
-  input[type=text] { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; color: var(--text); font-size: 13px; outline: none; }
-  input[type=text]:focus { border-color: var(--accent); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s; }
-  .btn:hover { opacity: 0.85; }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-primary { background: var(--accent); color: #fff; }
-  .btn-success { background: var(--green); color: #fff; }
-  .btn-danger { background: var(--red); color: #fff; }
-  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-  .btn-sm { padding: 4px 10px; font-size: 12px; }
-  .btn-full { width: 100%; margin-top: 8px; }
-
-  /* File upload */
-  .upload-area { border: 2px dashed var(--border); border-radius: 8px; padding: 14px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color 0.2s; margin: 8px 0; font-size: 13px; }
-  .upload-area:hover { border-color: var(--accent); color: var(--text); }
-  .upload-area input { display: none; }
-  .upload-preview { width: 100%; height: 90px; object-fit: cover; border-radius: 6px; margin-top: 6px; display: none; }
-
-  /* Person list */
-  .person-item { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--card); border-radius: 6px; margin-bottom: 6px; }
-  .person-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--border); flex-shrink: 0; }
-  .person-name { flex: 1; font-size: 13px; font-weight: 500; }
-  .person-date { font-size: 11px; color: var(--muted); }
-
-  /* Center / camera */
-  .center { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  .camera-container { flex: 1; display: flex; align-items: center; justify-content: center; background: #050810; position: relative; }
-  canvas#cameraCanvas { max-width: 100%; max-height: 100%; }
-  .camera-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; pointer-events: none; }
-
-  /* Alerts */
-  .alerts-panel { max-height: 100px; overflow-y: auto; padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
-  .alert-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; border-bottom: 1px solid var(--border); }
-  .alert-item:last-child { border-bottom: none; }
-  .alert-badge { background: var(--red); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-
-  /* Session */
-  .session-controls { display: flex; gap: 8px; margin-bottom: 8px; }
-  .session-timer { font-size: 22px; font-weight: 700; text-align: center; color: var(--accent); letter-spacing: 2px; margin: 6px 0; font-variant-numeric: tabular-nums; }
-
-  /* Record button */
-  .btn-record { background: var(--card); border: 1px solid var(--border); color: var(--text); width: 100%; margin-top: 6px; transition: all 0.2s; }
-  .btn-record.active { background: var(--red); border-color: var(--red); color: #fff; animation: pulse-record 1.5s infinite; }
-  @keyframes pulse-record {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  body {
+    background: #030712; color: var(--text-primary);
+    font-family: var(--font-sans);
+    height: 100vh; width: 100vw; overflow: hidden;
+    cursor: default;
   }
 
-  /* Engagement gauge */
-  .gauge-container { display: flex; flex-direction: column; align-items: center; padding: 12px 0; }
-  .gauge-ring { position: relative; width: 120px; height: 120px; }
+  /* ── Full-screen HUD canvas ─────────────────────────────────────── */
+  canvas#hud {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    z-index: 0;
+  }
+
+  /* ── Scanline overlay ───────────────────────────────────────────── */
+  .scanlines {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 0, 0, 0.03) 2px,
+      rgba(0, 0, 0, 0.03) 4px
+    );
+    mix-blend-mode: multiply;
+  }
+
+  /* Vignette */
+  .vignette {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.5) 100%);
+  }
+
+  /* ── Glassmorphism panel base ────────────────────────────────────── */
+  .glass {
+    background: var(--bg-glass);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid var(--border-glass);
+    border-radius: 16px;
+    box-shadow:
+      0 0 30px rgba(0, 212, 255, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* ── Top bar ─────────────────────────────────────────────────────── */
+  .top-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px;
+    background: linear-gradient(180deg, rgba(3, 7, 18, 0.8) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .top-bar > * { pointer-events: auto; }
+
+  .brand {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .brand-icon {
+    width: 36px; height: 36px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-icon svg { width: 28px; height: 28px; }
+  .brand-icon::after {
+    content: ''; position: absolute; inset: -2px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,212,255,0.15) 0%, transparent 70%);
+    animation: brand-pulse 3s ease-in-out infinite;
+  }
+  @keyframes brand-pulse {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  .brand-text h1 {
+    font-family: var(--font-mono); font-size: 15px; font-weight: 800;
+    letter-spacing: 4px; color: var(--cyan);
+    text-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
+  }
+  .brand-text .subtitle {
+    font-size: 10px; color: var(--text-secondary); letter-spacing: 1.5px;
+    text-transform: uppercase; margin-top: 1px;
+  }
+
+  .cam-source-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 20px;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.5px; transition: all 0.3s;
+  }
+  .cam-source-pill.local {
+    background: rgba(0, 255, 136, 0.06);
+    border: 1px solid rgba(0, 255, 136, 0.2);
+    color: var(--green);
+  }
+  .cam-source-pill.server {
+    background: rgba(77, 142, 255, 0.06);
+    border: 1px solid rgba(77, 142, 255, 0.2);
+    color: var(--blue);
+  }
+
+  .status-group {
+    display: flex; align-items: center; gap: 20px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 20px;
+    background: rgba(0, 212, 255, 0.06);
+    border: 1px solid rgba(0, 212, 255, 0.12);
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
+    transition: all 0.3s;
+  }
+  .status-pill.live {
+    border-color: rgba(0, 255, 136, 0.3);
+    background: rgba(0, 255, 136, 0.06);
+    color: var(--green);
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--text-secondary);
+    transition: all 0.3s;
+  }
+  .status-dot.on {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green), 0 0 16px rgba(0, 255, 136, 0.3);
+    animation: dot-pulse 2s ease-in-out infinite;
+  }
+  @keyframes dot-pulse {
+    0%, 100% { box-shadow: 0 0 4px var(--green); }
+    50% { box-shadow: 0 0 12px var(--green), 0 0 24px rgba(0,255,136,0.4); }
+  }
+  .clock {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+    color: var(--text-secondary); letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Class gauge — top right ──────────────────────────────────────── */
+  .gauge-panel {
+    position: fixed; top: 16px; right: 24px; z-index: 10;
+    padding: 16px 20px; display: flex; align-items: center; gap: 16px;
+  }
+  .gauge-ring {
+    position: relative; width: 72px; height: 72px;
+  }
   .gauge-ring svg { transform: rotate(-90deg); }
-  .gauge-ring circle { fill: none; stroke-width: 8; }
-  .gauge-bg { stroke: var(--border); }
-  .gauge-value { stroke-linecap: round; transition: stroke-dashoffset 0.8s ease, stroke 0.4s ease; }
-  .gauge-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .gauge-score { font-size: 28px; font-weight: 800; line-height: 1; }
-  .gauge-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+  .gauge-ring circle { fill: none; stroke-width: 4; }
+  .gauge-bg { stroke: rgba(255,255,255,0.06); }
+  .gauge-track { stroke: rgba(0,212,255,0.12); }
+  .gauge-fill {
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1),
+                stroke 0.5s ease;
+    filter: drop-shadow(0 0 6px var(--cyan));
+  }
+  .gauge-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .gauge-value {
+    font-family: var(--font-mono); font-size: 22px; font-weight: 800;
+    color: var(--cyan); line-height: 1;
+    text-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+  }
+  .gauge-info {
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .gauge-label {
+    font-size: 9px; color: var(--text-secondary);
+    text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600;
+  }
+  .gauge-stat {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);
+  }
+  .gauge-stat span { color: var(--text-primary); font-weight: 600; }
 
-  /* Student cards */
-  .student-card { background: var(--card); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; transition: background 0.2s; }
-  .student-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .student-name { font-size: 13px; font-weight: 600; flex: 1; }
-  .present-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-  .present-dot.yes { background: var(--green); box-shadow: 0 0 4px var(--green); }
-  .present-dot.no { background: var(--muted); }
-  .engagement-bar-wrap { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
-  .engagement-bar { height: 100%; border-radius: 3px; transition: width 0.6s ease, background 0.4s ease; min-width: 2px; }
-  .student-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .mini-indicator { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
-  .mini-dot { width: 6px; height: 6px; border-radius: 50%; }
-  .emotion-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; margin-left: auto; }
-  .emotion-happy { background: #14532d; color: #86efac; }
-  .emotion-sad { background: #7f1d1d; color: #fca5a5; }
-  .emotion-confused { background: #7c2d12; color: #fdba74; }
-  .emotion-distracted { background: #713f12; color: #fde047; }
-  .emotion-neutral { background: #1e293b; color: #94a3b8; }
+  /* ── Bottom bar ──────────────────────────────────────────────────── */
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 16px 24px;
+    background: linear-gradient(0deg, rgba(3, 7, 18, 0.8) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .bottom-bar > * { pointer-events: auto; }
 
-  .alert-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; flex-shrink: 0; }
-  @keyframes blink { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+  /* Session controls */
+  .session-panel {
+    padding: 14px 18px; min-width: 220px;
+  }
+  .session-timer {
+    font-family: var(--font-mono); font-size: 28px; font-weight: 800;
+    color: var(--cyan); letter-spacing: 3px; text-align: center;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    margin-bottom: 12px; line-height: 1;
+  }
+  .session-timer.inactive { color: var(--text-secondary); text-shadow: none; }
+  .session-label {
+    font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text-secondary); text-align: center; margin-bottom: 10px; font-weight: 600;
+  }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 16px; border-radius: 10px; border: none; cursor: pointer;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    transition: all 0.2s; color: var(--text-primary);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .btn:hover { background: rgba(255,255,255,0.1); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+  .btn-start {
+    background: rgba(0, 255, 136, 0.1); border-color: rgba(0, 255, 136, 0.25);
+    color: var(--green);
+  }
+  .btn-start:hover { background: rgba(0, 255, 136, 0.18); box-shadow: 0 0 20px rgba(0,255,136,0.1); }
+  .btn-stop {
+    background: rgba(255, 51, 102, 0.1); border-color: rgba(255, 51, 102, 0.25);
+    color: var(--red);
+  }
+  .btn-stop:hover { background: rgba(255, 51, 102, 0.18); box-shadow: 0 0 20px rgba(255,51,102,0.1); }
+  .btn-rec {
+    margin-top: 8px; width: 100%;
+    position: relative; overflow: hidden;
+  }
+  .btn-rec.active {
+    background: rgba(255, 51, 102, 0.15); border-color: rgba(255, 51, 102, 0.4);
+    color: var(--red);
+  }
+  .btn-rec.active::before {
+    content: ''; position: absolute; inset: -2px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,51,102,0.2) 50%, transparent 100%);
+    animation: rec-sweep 2s linear infinite;
+  }
+  @keyframes rec-sweep {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .rec-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red); display: none;
+    animation: rec-blink 1s ease-in-out infinite;
+  }
+  .btn-rec.active .rec-dot { display: block; }
+  @keyframes rec-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
 
-  /* Sparkline */
-  .sparkline { display: flex; align-items: flex-end; gap: 1px; height: 12px; margin-top: 4px; }
-  .spark-dot { width: 3px; height: 3px; border-radius: 50%; flex-shrink: 0; }
+  /* Right panel: enroll + stats */
+  .right-panel {
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .enroll-panel {
+    padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+  }
+  .enrolled-stat {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);
+  }
+  .enrolled-stat span { color: var(--cyan); font-weight: 700; }
+  .alert-count {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    color: var(--red); padding: 3px 10px; border-radius: 12px;
+    background: rgba(255, 51, 102, 0.12);
+    border: 1px solid rgba(255, 51, 102, 0.25);
+    display: none;
+  }
+  .alert-count.show { display: flex; align-items: center; gap: 4px; }
+  .btn-enroll {
+    background: rgba(0, 212, 255, 0.08); border-color: rgba(0, 212, 255, 0.2);
+    color: var(--cyan); flex: none; padding: 10px 20px;
+  }
+  .btn-enroll:hover { background: rgba(0, 212, 255, 0.15); box-shadow: 0 0 20px rgba(0,212,255,0.1); }
 
-  /* Tooltip */
-  .student-card { position: relative; }
-  .tooltip { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 11px; white-space: nowrap; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
-  .student-card:hover .tooltip { display: block; }
-  .tooltip-row { display: flex; justify-content: space-between; gap: 16px; padding: 1px 0; }
-  .tooltip-label { color: var(--muted); }
+  /* ── Alert toasts ────────────────────────────────────────────────── */
+  .toast-container {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    z-index: 100; display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 20px; border-radius: 12px;
+    background: rgba(255, 51, 102, 0.12);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 51, 102, 0.3);
+    font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+    color: var(--red); white-space: nowrap;
+    animation: toast-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto;
+    box-shadow: 0 0 30px rgba(255, 51, 102, 0.15);
+  }
+  .toast.fade-out { animation: toast-out 0.4s ease forwards; }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes toast-out {
+    from { opacity: 1; }
+    to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+  }
+  .toast-icon {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(255, 51, 102, 0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; flex-shrink: 0;
+  }
 
-  /* Modal overlay */
-  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 560px; max-height: 80vh; overflow-y: auto; padding: 24px; }
-  .modal h2 { font-size: 16px; margin-bottom: 12px; }
-  .modal p { font-size: 13px; line-height: 1.6; color: var(--text); white-space: pre-wrap; }
-  .modal .btn { margin-top: 16px; }
+  /* ── Face count strip — bottom center ────────────────────────────── */
+  .face-strip {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: flex; gap: 6px; align-items: center;
+  }
+  .face-chip {
+    padding: 4px 12px; border-radius: 8px;
+    background: rgba(0,0,0,0.4); backdrop-filter: blur(12px);
+    border: 1px solid rgba(0,212,255,0.15);
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--text-secondary); letter-spacing: 0.5px;
+    transition: all 0.3s;
+  }
+  .face-chip span { color: var(--cyan); font-weight: 700; }
 
-  /* Spinner */
-  .spinner { border: 3px solid var(--border); border-top: 3px solid var(--accent); border-radius: 50%; width: 24px; height: 24px; animation: spin 0.8s linear infinite; margin: 8px auto; }
+  /* ── Modals ──────────────────────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(3, 7, 18, 0.85);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    width: 460px; max-height: 80vh; overflow-y: auto;
+    padding: 28px; position: relative;
+    background: rgba(8, 16, 40, 0.95);
+    border: 1px solid rgba(0, 212, 255, 0.15);
+    border-radius: 20px;
+    box-shadow: 0 0 60px rgba(0, 212, 255, 0.08), 0 25px 50px rgba(0,0,0,0.5);
+  }
+  .modal h2 {
+    font-family: var(--font-mono); font-size: 14px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--cyan);
+    margin-bottom: 20px;
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 18px;
+    background: none; border: none; color: var(--text-secondary);
+    cursor: pointer; font-size: 18px; transition: color 0.2s;
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+  }
+  .modal-close:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+
+  .input-field {
+    width: 100%; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+    padding: 12px 14px; color: var(--text-primary);
+    font-family: var(--font-sans); font-size: 13px;
+    outline: none; transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+  .input-field:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,212,255,0.08); }
+  .input-field::placeholder { color: var(--text-secondary); }
+
+  .upload-zone {
+    border: 2px dashed rgba(0, 212, 255, 0.15); border-radius: 12px;
+    padding: 20px; text-align: center; cursor: pointer;
+    color: var(--text-secondary); font-size: 12px;
+    transition: all 0.2s; margin-bottom: 12px;
+  }
+  .upload-zone:hover { border-color: var(--cyan); color: var(--text-primary); background: rgba(0,212,255,0.03); }
+  .upload-zone input { display: none; }
+  .upload-preview { width: 100%; max-height: 120px; object-fit: cover; border-radius: 10px; margin-top: 10px; display: none; }
+
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions .btn { font-size: 12px; padding: 12px 20px; }
+
+  .person-list { margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px; }
+  .person-list-title {
+    font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+    color: var(--text-secondary); text-transform: uppercase;
+    letter-spacing: 2px; margin-bottom: 10px;
+  }
+  .person-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    background: rgba(255,255,255,0.02); border-radius: 10px;
+    margin-bottom: 6px; border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+  .person-item:hover { border-color: rgba(0,212,255,0.1); background: rgba(0,212,255,0.03); }
+  .person-avatar {
+    width: 36px; height: 36px; border-radius: 10px;
+    object-fit: cover; background: rgba(255,255,255,0.06); flex-shrink: 0;
+  }
+  .person-name { flex: 1; font-size: 13px; font-weight: 500; }
+  .person-del {
+    background: rgba(255,51,102,0.08); border: 1px solid rgba(255,51,102,0.15);
+    color: var(--red); font-size: 10px; padding: 5px 12px; border-radius: 8px;
+    cursor: pointer; font-family: var(--font-mono); font-weight: 600;
+    transition: all 0.2s;
+  }
+  .person-del:hover { background: rgba(255,51,102,0.2); }
+
+  /* Transcript modal */
+  .transcript-modal .modal { width: 580px; }
+  .transcript-modal p { font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+  .spinner {
+    border: 3px solid rgba(255,255,255,0.06);
+    border-top: 3px solid var(--cyan);
+    border-radius: 50%; width: 28px; height: 28px;
+    animation: spin 0.8s linear infinite; margin: 16px auto;
+  }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* No-camera state */
+  .no-cam {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+    color: var(--text-secondary); font-size: 13px; z-index: 1;
+    pointer-events: none;
+  }
+  .no-cam .spinner-lg {
+    border: 2px solid rgba(0,212,255,0.1);
+    border-top: 2px solid var(--cyan);
+    border-radius: 50%; width: 40px; height: 40px;
+    animation: spin 1.2s linear infinite;
+  }
+
+  /* ── Meeting Mode HUD ──────────────────────────────────────────── */
+  .meeting-indicator {
+    position: fixed; top: 70px; left: 24px; z-index: 10;
+    display: none; align-items: center; gap: 10px;
+    padding: 8px 16px; border-radius: 12px;
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    color: #a855f7; letter-spacing: 1px;
+    animation: meeting-glow 2s ease-in-out infinite alternate;
+  }
+  .meeting-indicator.show { display: flex; }
+  @keyframes meeting-glow {
+    from { box-shadow: 0 0 8px rgba(168,85,247,0.1); }
+    to { box-shadow: 0 0 20px rgba(168,85,247,0.25); }
+  }
+  .meeting-indicator .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #a855f7;
+    animation: dot-pulse 1.5s ease-in-out infinite;
+  }
+
+  .mini-transcript {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: none; flex-direction: column; gap: 4px;
+    max-width: 600px; width: 90%;
+    pointer-events: none;
+  }
+  .mini-transcript.show { display: flex; }
+  .mini-transcript-item {
+    padding: 6px 14px; border-radius: 8px;
+    background: rgba(3, 7, 18, 0.8);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(168, 85, 247, 0.15);
+    font-family: var(--font-mono); font-size: 11px;
+    color: var(--text-primary); line-height: 1.4;
+    animation: toast-in 0.3s ease;
+  }
+  .mini-transcript-item .speaker {
+    font-weight: 700; margin-right: 4px;
+  }
+  .mini-transcript-item .speaker.s0 { color: #00d4ff; }
+  .mini-transcript-item .speaker.s1 { color: #00ff88; }
+  .mini-transcript-item .speaker.s2 { color: #a855f7; }
+  .mini-transcript-item .speaker.s3 { color: #ffaa00; }
 
   /* Scrollbar */
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.15); border-radius: 2px; }
+
+  /* ── Pulsing text for "Identifying..." ───────────────────────── */
+  @keyframes pulse-text {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Sound wave bars for speaker indicator ──────────────────── */
+  .sound-wave-bar {
+    display: inline-block; width: 3px; border-radius: 1px;
+    background: #a855f7; margin: 0 1px; vertical-align: middle;
+  }
+
+  /* ── Quick-enroll modal ─────────────────────────────────────── */
+  .quick-enroll-overlay {
+    position: fixed; inset: 0;
+    background: rgba(3, 7, 18, 0.85);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  .quick-enroll-overlay.show { display: flex; }
+  .quick-enroll-modal {
+    width: 380px; padding: 24px; position: relative;
+    background: rgba(8, 16, 40, 0.95);
+    border: 1px solid rgba(0, 212, 255, 0.15);
+    border-radius: 20px;
+    box-shadow: 0 0 60px rgba(0, 212, 255, 0.08), 0 25px 50px rgba(0,0,0,0.5);
+  }
+  .quick-enroll-modal h2 {
+    font-family: var(--font-mono); font-size: 14px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--cyan);
+    margin-bottom: 16px;
+  }
+  .quick-enroll-face-preview {
+    width: 100%; max-height: 160px; object-fit: cover;
+    border-radius: 12px; margin-bottom: 12px;
+    border: 1px solid rgba(0, 212, 255, 0.15);
+  }
+  .quick-enroll-success {
+    text-align: center; padding: 16px;
+    font-family: var(--font-mono); font-size: 13px;
+    color: var(--green); font-weight: 700;
+    animation: toast-in 0.3s ease;
+  }
+
+  /* ── Mini transcript enhancements ───────────────────────────── */
+  .mini-transcript {
+    scroll-behavior: smooth; overflow: hidden;
+  }
+  .mini-transcript-item {
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .mini-transcript-item .timestamp {
+    font-size: 9px; color: var(--text-secondary); margin-right: 6px;
+    opacity: 0.6;
+  }
+  .mini-transcript-item .insight-text {
+    display: block; font-size: 10px; color: var(--amber);
+    margin-top: 2px; font-style: italic; opacity: 0.8;
+  }
+
+  /* Fade-in animation on load */
+  body { animation: boot 1s ease; }
+  @keyframes boot {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+
+  /* ── Behavioral Overlay ───────────────────────────────────────── */
+  .behavioral-overlay-hidden .behavioral-summary-bar,
+  .behavioral-overlay-hidden .meeting-mode-overlay { display: none !important; }
+
+  /* Speaking indicator pulse */
+  @keyframes speak-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.15); }
+  }
+
+  /* ── Meeting Mode Top Overlay ────────────────────────────────── */
+  .meeting-mode-overlay {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    z-index: 12; display: none; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 20px; border-radius: 14px;
+    background: rgba(8, 12, 30, 0.8);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    min-width: 380px; max-width: 600px;
+    pointer-events: none;
+  }
+  .meeting-mode-overlay.show { display: flex; }
+  .meeting-mode-overlay .mmo-speaker {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    color: #a855f7; letter-spacing: 1px;
+  }
+  .meeting-mode-overlay .mmo-duration {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);
+  }
+  .meeting-mode-overlay .mmo-transcript {
+    width: 100%; display: flex; flex-direction: column; gap: 3px;
+    max-height: 80px; overflow: hidden;
+  }
+  .meeting-mode-overlay .mmo-utt {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-primary);
+    padding: 3px 8px; border-radius: 4px;
+    background: rgba(255,255,255,0.03);
+    border-left: 2px solid rgba(168, 85, 247, 0.4);
+    line-height: 1.4;
+  }
+  .meeting-mode-overlay .mmo-utt .utt-speaker { font-weight: 700; margin-right: 4px; }
+  .meeting-mode-overlay .mmo-utt.sentiment-positive .utt-speaker { color: #00ff88; }
+  .meeting-mode-overlay .mmo-utt.sentiment-negative .utt-speaker { color: #ff3366; }
+  .meeting-mode-overlay .mmo-utt.sentiment-neutral .utt-speaker { color: #4d8eff; }
+  .meeting-mode-overlay .mmo-moments {
+    font-family: var(--font-mono); font-size: 9px; color: var(--amber);
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Behavioral Summary Bar ──────────────────────────────────── */
+  .behavioral-summary-bar {
+    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    z-index: 11; display: none; align-items: center; gap: 16px;
+    padding: 8px 20px; border-radius: 12px;
+    background: rgba(8, 12, 30, 0.75);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(0, 212, 255, 0.1);
+    font-family: var(--font-mono); font-size: 11px;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .behavioral-summary-bar.show { display: flex; }
+  .behavioral-summary-bar .bsb-item {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--text-secondary);
+  }
+  .behavioral-summary-bar .bsb-item .bsb-label {
+    font-size: 9px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text-secondary); font-weight: 600;
+  }
+  .behavioral-summary-bar .bsb-item .bsb-value {
+    font-weight: 700; color: var(--text-primary);
+  }
+  .behavioral-summary-bar .bsb-divider {
+    width: 1px; height: 16px; background: rgba(255,255,255,0.08);
+  }
+
+  /* ── Keyboard shortcuts hint ─────────────────────────────────── */
+  .shortcut-hint {
+    position: fixed; bottom: 8px; right: 24px; z-index: 10;
+    font-family: var(--font-mono); font-size: 9px; color: rgba(200,215,240,0.25);
+    letter-spacing: 0.5px; pointer-events: none;
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>🎓 Smart Classroom</h1>
-  <div class="status-dot" id="statusDot"></div>
-  <span class="status-label" id="statusLabel">Disconnected</span>
-</header>
+<canvas id="hud"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
 
-<div class="main">
-  <!-- LEFT SIDEBAR -->
-  <div class="sidebar-left">
-    <div class="section">
-      <div class="section-title">Enroll Person</div>
-      <input type="text" id="enrollName" placeholder="Full name..." />
-      <div class="upload-area" onclick="document.getElementById('photoInput').click()">
-        <div id="uploadText">📷 Click to upload photo</div>
-        <input type="file" id="photoInput" accept="image/*" />
-        <img id="uploadPreview" class="upload-preview" />
-      </div>
-      <button class="btn btn-primary btn-full" onclick="enrollPerson()">Enroll</button>
-      <button class="btn btn-ghost btn-full" style="margin-top:6px" onclick="captureForEnroll()">📸 Capture from Camera</button>
+<div class="no-cam" id="noCam">
+  <div class="spinner-lg"></div>
+  <span>Initializing camera feed...</span>
+</div>
+
+<!-- ── Top bar ───────────────────────────────────────────────────── -->
+<div class="top-bar">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+        <circle cx="12" cy="12" r="10" opacity="0.3"/>
+        <circle cx="12" cy="12" r="5"/>
+        <line x1="12" y1="2" x2="12" y2="5" stroke-linecap="round"/>
+        <line x1="12" y1="19" x2="12" y2="22" stroke-linecap="round"/>
+        <line x1="2" y1="12" x2="5" y2="12" stroke-linecap="round"/>
+        <line x1="19" y1="12" x2="22" y2="12" stroke-linecap="round"/>
+      </svg>
     </div>
-    <div class="section" style="flex:1">
-      <div class="section-title">Enrolled (<span id="personCount">0</span>)</div>
-      <div id="personsList"></div>
+    <div class="brand-text">
+      <h1>NEXUS</h1>
+      <div class="subtitle">Classroom Intelligence System</div>
     </div>
   </div>
 
-  <!-- CENTER -->
-  <div class="center">
-    <div class="camera-container">
-      <canvas id="cameraCanvas" width="640" height="480"></canvas>
-      <div class="camera-overlay" id="cameraOverlay">Connecting to camera...</div>
+  <div class="status-group">
+    <div class="cam-source-pill" id="camSourcePill" style="display:none">
+      <span id="camSourceLabel">📷 ---</span>
     </div>
-    <div class="alerts-panel">
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:6px">Attention Alerts</div>
-      <div id="alertsList"><span style="color:var(--muted);font-size:12px">No alerts</span></div>
+    <div class="status-pill" id="statusPill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusLabel">OFFLINE</span>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- ── Class gauge ───────────────────────────────────────────────── -->
+<div class="gauge-panel glass" id="gaugePanel">
+  <div class="gauge-ring">
+    <svg viewBox="0 0 72 72" width="72" height="72">
+      <circle class="gauge-bg" cx="36" cy="36" r="30"/>
+      <circle class="gauge-track" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="0"/>
+      <circle class="gauge-fill" id="gaugeFill" cx="36" cy="36" r="30"
+        stroke-dasharray="188.5" stroke-dashoffset="188.5" stroke="var(--cyan)"/>
+    </svg>
+    <div class="gauge-center">
+      <div class="gauge-value" id="gaugeValue">0</div>
     </div>
   </div>
+  <div class="gauge-info">
+    <div class="gauge-label">Class Engagement</div>
+    <div class="gauge-stat"><span id="faceCountStat">0</span> tracked</div>
+    <div class="gauge-stat"><span id="alertCountStat">0</span> alerts</div>
+  </div>
+</div>
 
-  <!-- RIGHT SIDEBAR -->
-  <div class="sidebar-right">
-    <div class="section">
-      <div class="section-title">Session</div>
-      <input type="text" id="sessionName" placeholder="Session name (optional)" style="margin-bottom:8px" />
-      <div class="session-controls">
-        <button class="btn btn-success" style="flex:1" id="startBtn" onclick="startSession()">▶ Start</button>
-        <button class="btn btn-danger" style="flex:1" id="stopBtn" onclick="stopSession()" disabled>■ Stop</button>
-      </div>
-      <div class="session-timer" id="sessionTimer">00:00:00</div>
-      <button class="btn btn-record" id="recordBtn" onclick="toggleRecording()">🎙️ Record Lesson</button>
+<!-- ── Bottom bar ────────────────────────────────────────────────── -->
+<div class="bottom-bar">
+  <!-- Session controls -->
+  <div class="session-panel glass">
+    <div class="session-label">Session Duration</div>
+    <div class="session-timer inactive" id="sessionTimer">00:00:00</div>
+    <div class="btn-row">
+      <button class="btn btn-start" id="startBtn" onclick="startSession()">▶ START</button>
+      <button class="btn btn-stop" id="stopBtn" onclick="stopSession()" disabled>■ STOP</button>
     </div>
+    <button class="btn btn-rec" id="recordBtn" onclick="toggleRecording()">
+      <div class="rec-dot"></div>
+      <span>RECORD</span>
+    </button>
+    <button class="btn btn-meeting" id="meetingBtn" onclick="toggleMeetingMode()" style="margin-top:8px;width:100%;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.5);color:#a5b4fc;border-radius:6px;padding:8px;cursor:pointer;font-size:11px;font-weight:600;letter-spacing:0.08em;transition:all 0.2s">
+      🤝 MEETING MODE
+    </button>
+  </div>
 
-    <!-- Class Engagement Gauge -->
-    <div class="section">
-      <div class="section-title">Class Engagement</div>
-      <div class="gauge-container">
-        <div class="gauge-ring">
-          <svg viewBox="0 0 120 120" width="120" height="120">
-            <circle class="gauge-bg" cx="60" cy="60" r="52" />
-            <circle class="gauge-value" id="gaugeArc" cx="60" cy="60" r="52"
-              stroke-dasharray="326.73" stroke-dashoffset="326.73" />
-          </svg>
-          <div class="gauge-text">
-            <div class="gauge-score" id="gaugeScore">0</div>
-            <div class="gauge-label">Average</div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- Face count strip -->
+  <div class="face-strip" id="faceStrip"></div>
 
-    <!-- Student Cards -->
-    <div class="section" style="flex:1;overflow-y:auto">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <div class="section-title" style="margin:0">Students</div>
-        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
+  <!-- Right panel -->
+  <div class="right-panel">
+    <div class="enroll-panel glass">
+      <div class="enrolled-stat"><span id="enrolledCount">0</span> enrolled</div>
+      <div class="alert-count" id="alertBadge">
+        <span>⚡</span><span id="alertBadgeNum">0</span>
       </div>
-      <div id="studentCards">
-        <div id="noAttendance" style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">No session active</div>
-      </div>
+      <button class="btn btn-enroll" onclick="openEnrollModal()">+ ENROLL</button>
     </div>
   </div>
 </div>
 
-<!-- Transcript Modal -->
-<div class="modal-overlay" id="transcriptModal" style="display:none">
+<!-- ── Meeting Mode Indicator ──────────────────────────────────── -->
+<div class="meeting-indicator" id="meetingIndicator">
+  <div class="dot"></div>
+  <span>MEETING MODE</span>
+  <span id="meetingSpeaker" style="color:rgba(255,255,255,0.7);font-weight:400;margin-left:8px">—</span>
+</div>
+
+<!-- ── Mini Transcript ───────────────────────────────────────────── -->
+<div class="mini-transcript" id="miniTranscript"></div>
+
+<!-- ── Alert toasts ──────────────────────────────────────────────── -->
+<div class="toast-container" id="toasts"></div>
+
+<!-- ── Meeting Mode Top Overlay ─────────────────────────────────── -->
+<div class="meeting-mode-overlay" id="meetingModeOverlay">
+  <div style="display:flex;align-items:center;gap:10px">
+    <span class="mmo-speaker" id="mmoSpeaker">—</span>
+    <span class="mmo-duration" id="mmoDuration"></span>
+  </div>
+  <div class="mmo-transcript" id="mmoTranscript"></div>
+  <div class="mmo-moments" id="mmoMoments"></div>
+</div>
+
+<!-- ── Behavioral Summary Bar ──────────────────────────────────── -->
+<div class="behavioral-summary-bar" id="behavioralSummaryBar">
+  <div class="bsb-item">
+    <span class="bsb-label">Room Mood</span>
+    <span class="bsb-value" id="bsbMood">—</span>
+  </div>
+  <div class="bsb-divider"></div>
+  <div class="bsb-item">
+    <span class="bsb-label">Engagement</span>
+    <span class="bsb-value" id="bsbEngagement">—</span>
+  </div>
+  <div class="bsb-divider"></div>
+  <div class="bsb-item">
+    <span class="bsb-label">Alerts</span>
+    <span class="bsb-value" id="bsbAlerts">0</span>
+  </div>
+</div>
+
+<!-- ── Keyboard Shortcuts Hint ─────────────────────────────────── -->
+<div class="shortcut-hint">M:meeting T:tactical D:dashboard B:behavioral R:report</div>
+
+<!-- ── Enroll Modal ──────────────────────────────────────────────── -->
+<div class="modal-overlay" id="enrollModal">
   <div class="modal">
+    <button class="modal-close" onclick="closeEnrollModal()">✕</button>
+    <h2>Enroll Student</h2>
+    <input type="text" class="input-field" id="enrollName" placeholder="Student name..." />
+    <div class="upload-zone" onclick="document.getElementById('photoInput').click()">
+      <div id="uploadText">📷 Click to upload photo or drag & drop</div>
+      <input type="file" id="photoInput" accept="image/*" />
+      <img id="uploadPreview" class="upload-preview" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-start" onclick="enrollPerson()">ENROLL</button>
+      <button class="btn btn-enroll" onclick="captureForEnroll()">📸 CAPTURE</button>
+    </div>
+    <div class="person-list">
+      <div class="person-list-title">Enrolled Students</div>
+      <div id="personsList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Transcript Modal ──────────────────────────────────────────── -->
+<div class="modal-overlay transcript-modal" id="transcriptModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeTranscriptModal()">✕</button>
     <h2>Lesson Transcript</h2>
     <div id="transcriptSpinner" style="display:none;text-align:center;padding:20px">
       <div class="spinner"></div>
-      <div style="color:var(--muted);font-size:12px;margin-top:8px">Transcribing audio...</div>
+      <div style="color:var(--text-secondary);font-size:12px;margin-top:8px">Transcribing audio...</div>
     </div>
     <div id="transcriptContent" style="display:none">
-      <div class="section-title" style="margin-bottom:6px">Summary</div>
-      <p id="transcriptSummary" style="margin-bottom:16px;color:var(--cyan)"></p>
-      <div class="section-title" style="margin-bottom:6px">Full Transcript</div>
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px">Summary</div>
+      <p id="transcriptSummary" style="margin-bottom:20px;color:var(--cyan)"></p>
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px">Full Transcript</div>
       <p id="transcriptText"></p>
     </div>
-    <button class="btn btn-ghost" onclick="closeTranscriptModal()">Close</button>
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn" onclick="closeTranscriptModal()">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Quick-Enroll Modal ─────────────────────────────────────────── -->
+<div class="quick-enroll-overlay" id="quickEnrollOverlay">
+  <div class="quick-enroll-modal">
+    <button class="modal-close" onclick="closeQuickEnroll()">✕</button>
+    <h2>Quick Identify</h2>
+    <div id="quickEnrollForm">
+      <img id="quickEnrollPreview" class="quick-enroll-face-preview" />
+      <input type="text" class="input-field" id="quickEnrollName" placeholder="Enter name..."
+        onkeydown="if(event.key==='Enter')submitQuickEnroll()" />
+      <div class="modal-actions">
+        <button class="btn btn-start" id="quickEnrollSubmit" onclick="submitQuickEnroll()">ENROLL</button>
+        <button class="btn" onclick="closeQuickEnroll()">CANCEL</button>
+      </div>
+    </div>
+    <div class="quick-enroll-success" id="quickEnrollSuccess" style="display:none"></div>
   </div>
 </div>
 
 <script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  NEXUS — Classroom Intelligence HUD
+//  Cinematic real-time engagement visualization
+// ═══════════════════════════════════════════════════════════════════════════
+
 const API = '';
-let ws = null;
-let wsReconnectTimer = null;
-let sessionId = null;
-let sessionStartTime = null;
-let sessionTimerInterval = null;
-let attendanceInterval = null;
-let alerts = [];
-let frameCount = 0;
+const canvas = document.getElementById('hud');
+const ctx = canvas.getContext('2d');
+const feedImg = new Image();
+
+// ── Camera mode ───────────────────────────────────────────────────────────
+// 'local' = browser getUserMedia → /ws/process
+// 'server' = legacy /ws/camera feed from Max
+let cameraMode = null;       // set during init
+let localVideo = null;       // <video> element for getUserMedia stream
+let captureCanvas = null;    // hidden canvas for frame capture
+let captureCtx = null;
+let captureInterval = null;  // setInterval id for frame capture
+let lastCaptureW = 320;      // Track capture dimensions for overlay scaling
+let lastCaptureH = 180;
+
+// ── State ─────────────────────────────────────────────────────────────────
+let ws = null, wsReconnectTimer = null;
+let sessionId = null, sessionStartTime = null, sessionTimerInterval = null;
 let isRecording = false;
-
-// Smoothed display values
+let alertCount = 0, personCount = 0;
+let lastFaces = [], lastClassAvg = 0;
 let displayClassAvg = 0;
-let studentDisplayScores = {};  // person_name -> smoothed composite
-const LERP_SPEED = 0.15;
+let frameTime = 0, frameCount = 0;
+let meetingModeActive = false;
+let behavioralOverlayVisible = true;
+let meetingSpeakerStart = 0;
+let lastMeetingSpeaker = null;
+let meetingKeyMoments = 0;
+let lastEngagementTrend = null;
+const speakerColorMap = {};
+let speakerColorIdx = 0;
+let nextUnknownId = 1;
+const unknownKeyMap = {};  // maps tracking key -> "unknown_1", "unknown_2", etc.
 
-// Emotion sparkline history per student
-let sparklines = {};  // name -> [{color, ts}]
+// Per-person animated state
+const personState = {};
+const LERP = 0.08;          // Score lerp (smooth)
+const RING_LERP = 0.06;     // Ring animation (even smoother)
 
-// ── WebSocket ──────────────────────────────────────────────────────────────
+// Particle system
+const particles = [];
+const MAX_PARTICLES = 200;
+
+// Canvas sizing
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Clock
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-US', { hour12: false });
+}, 1000);
+
+// ── Color utilities ───────────────────────────────────────────────────────
+function scoreColor(score) {
+  if (score >= 70) return { main: '#00ff88', dim: 'rgba(0,255,136,', glow: 'rgba(0,255,136,0.4)' };
+  if (score >= 40) return { main: '#4d8eff', dim: 'rgba(77,142,255,', glow: 'rgba(77,142,255,0.4)' };
+  return { main: '#ff3366', dim: 'rgba(255,51,102,', glow: 'rgba(255,51,102,0.4)' };
+}
+
+function lerpColor(a, b, t) {
+  // Parse hex to rgb, lerp, return rgba string
+  const ar = parseInt(a.slice(1,3),16), ag = parseInt(a.slice(3,5),16), ab = parseInt(a.slice(5,7),16);
+  const br_ = parseInt(b.slice(1,3),16), bg = parseInt(b.slice(3,5),16), bb = parseInt(b.slice(5,7),16);
+  const r = Math.round(ar + (br_ - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+// ── Particle System ──────────────────────────────────────────────────────
+function spawnParticle(x, y, color, velocity = 1) {
+  if (particles.length >= MAX_PARTICLES) return;
+  const angle = Math.random() * Math.PI * 2;
+  const speed = (0.3 + Math.random() * 0.7) * velocity;
+  particles.push({
+    x, y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    life: 1.0,
+    decay: 0.008 + Math.random() * 0.015,
+    size: 1 + Math.random() * 2,
+    color
+  });
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life * 0.6;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ── Camera Source Indicator ────────────────────────────────────────────────
+function setCamSource(mode) {
+  cameraMode = mode;
+  const pill = document.getElementById('camSourcePill');
+  const label = document.getElementById('camSourceLabel');
+  pill.style.display = 'flex';
+  if (mode === 'local') {
+    pill.className = 'cam-source-pill local';
+    label.textContent = '📷 Local Camera';
+  } else {
+    pill.className = 'cam-source-pill server';
+    label.textContent = '📷 Server Camera';
+  }
+}
+
+// ── Local Camera Setup ────────────────────────────────────────────────────
+async function initLocalCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    localVideo = document.createElement('video');
+    localVideo.srcObject = stream;
+    localVideo.setAttribute('playsinline', '');
+    localVideo.muted = true;
+    await localVideo.play();
+
+    // Hidden canvas for capturing frames
+    captureCanvas = document.createElement('canvas');
+    captureCtx = captureCanvas.getContext('2d');
+
+    setCamSource('local');
+    return true;
+  } catch (err) {
+    console.warn('[Camera] getUserMedia failed, falling back to server camera:', err.message);
+    return false;
+  }
+}
+
+let _frameBusy = false; // Prevent frame backlog — only send when server responded
+let _captureRunning = false; // Track whether capture loop is active
+
+function startFrameCapture() {
+  stopFrameCapture();
+  _frameBusy = false;
+  _captureRunning = true;
+  _scheduleCaptureFrame();
+}
+
+function _scheduleCaptureFrame() {
+  if (!_captureRunning) return;
+  setTimeout(() => {
+    if (!_captureRunning) return;
+    if (!localVideo || !ws || ws.readyState !== WebSocket.OPEN || _frameBusy) {
+      _scheduleCaptureFrame();
+      return;
+    }
+    // Capture at reduced resolution for speed
+    const srcW = localVideo.videoWidth;
+    const srcH = localVideo.videoHeight;
+    if (srcW === 0) { _scheduleCaptureFrame(); return; }
+    const scale = Math.min(1, 320 / srcW);
+    captureCanvas.width = Math.round(srcW * scale);
+    captureCanvas.height = Math.round(srcH * scale);
+    lastCaptureW = captureCanvas.width;
+    lastCaptureH = captureCanvas.height;
+    captureCtx.drawImage(localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+    // Send as binary blob (async, more efficient than base64)
+    captureCanvas.toBlob((blob) => {
+      if (blob && ws && ws.readyState === WebSocket.OPEN && !_frameBusy) {
+        _frameBusy = true;
+        ws.send(blob);
+      }
+      _scheduleCaptureFrame();
+    }, 'image/jpeg', 0.3);
+  }, 333); // ~3fps target
+}
+
+function stopFrameCapture() {
+  _captureRunning = false;
+}
+
+// ── WebSocket ─────────────────────────────────────────────────────────────
+let _wsBinaryMode = false; // true when connected to /ws/process-bin
+let _wsBinaryFailed = false; // true if binary endpoint failed, use JSON fallback
+
 function connectWS() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}/ws/camera`);
-  ws.binaryType = 'blob';
+  let endpoint;
+  if (cameraMode === 'local') {
+    endpoint = _wsBinaryFailed ? '/ws/process' : '/ws/process-bin';
+  } else {
+    endpoint = '/ws/camera';
+  }
+  _wsBinaryMode = (endpoint === '/ws/process-bin');
+  ws = new WebSocket(`${proto}//${location.host}${endpoint}`);
+  if (_wsBinaryMode) ws.binaryType = 'arraybuffer'; // for receiving, though server sends JSON text
   ws.onopen = () => {
     setStatus(true);
-    document.getElementById('cameraOverlay').style.display = 'none';
+    document.getElementById('noCam').style.display = 'none';
+    if (cameraMode === 'local') startFrameCapture();
   };
   ws.onmessage = (e) => {
-    const data = JSON.parse(e.data);
-    renderFrame(data);
-    if (data.faces) {
-      processAlerts(data.faces);
-      updateEngagementUI(data);
+    _frameBusy = false; // Server responded, ready for next frame
+    // Handle both text and arraybuffer responses (server returns JSON text even in binary mode)
+    let raw = e.data;
+    if (raw instanceof ArrayBuffer) raw = new TextDecoder().decode(raw);
+    const data = JSON.parse(raw);
+    // Server camera mode: receive frame + face data
+    if (cameraMode === 'server' && data.frame) {
+      feedImg.src = 'data:image/jpeg;base64,' + data.frame;
     }
+    // Both modes: receive face data
+    if (data.faces) {
+      lastFaces = data.faces;
+      processAlerts(data.faces);
+    }
+    lastClassAvg = data.class_average || 0;
+    updateFaceStates(data.faces || []);
+
+    // Meeting mode updates
+    if (data.meeting_mode !== undefined) {
+      meetingModeActive = data.meeting_mode;
+      const ind = document.getElementById('meetingIndicator');
+      const mt = document.getElementById('miniTranscript');
+      if (meetingModeActive) {
+        ind.classList.add('show');
+        mt.classList.add('show');
+      } else {
+        ind.classList.remove('show');
+        mt.classList.remove('show');
+      }
+    }
+    if (data.speaker) {
+      document.getElementById('meetingSpeaker').textContent =
+        '🎤 ' + data.speaker.name + ' speaking';
+    } else if (meetingModeActive) {
+      document.getElementById('meetingSpeaker').textContent = '—';
+    }
+    if (data.recent_utterances && data.recent_utterances.length > 0) {
+      updateMiniTranscript(data.recent_utterances, data.insight_text);
+    }
+    // Update behavioral summary bar and meeting mode overlay
+    updateBehavioralSummaryBar(data.faces || []);
+    updateMeetingModeOverlay(data);
   };
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
     setStatus(false);
-    document.getElementById('cameraOverlay').style.display = 'flex';
+    stopFrameCapture();
+    document.getElementById('noCam').style.display = 'flex';
+    // If binary endpoint rejected (code 1002/1003/4xxx or immediate close), fall back to JSON
+    if (_wsBinaryMode && !_wsBinaryFailed && ev.code !== 1000 && ev.code !== 1001) {
+      console.warn('[WS] Binary endpoint failed, falling back to JSON /ws/process');
+      _wsBinaryFailed = true;
+    }
     wsReconnectTimer = setTimeout(connectWS, 3000);
   };
   ws.onerror = () => ws.close();
 }
 
-function setStatus(connected) {
-  document.getElementById('statusDot').className = 'status-dot' + (connected ? ' connected' : '');
-  document.getElementById('statusLabel').textContent = connected ? 'Connected' : 'Reconnecting...';
+function setStatus(on) {
+  document.getElementById('statusDot').className = 'status-dot' + (on ? ' on' : '');
+  document.getElementById('statusLabel').textContent = on ? 'LIVE' : 'OFFLINE';
+  const pill = document.getElementById('statusPill');
+  pill.className = 'status-pill' + (on ? ' live' : '');
 }
 
-// ── Camera Rendering ───────────────────────────────────────────────────────
-const canvas = document.getElementById('cameraCanvas');
-const ctx = canvas.getContext('2d');
-const img = new Image();
-
-function renderFrame(data) {
-  if (!data.frame) return;
-  img.onload = () => {
-    ctx.drawImage(img, 0, 0, 640, 480);
-    if (data.faces) drawFaces(data.faces);
-  };
-  img.src = 'data:image/jpeg;base64,' + data.frame;
+// ── Face State Tracking ─────────────────────────────────────────────────
+function _getTrackingKey(f) {
+  // For recognized faces, use their name as key
+  if (f.recognized) return f.name;
+  // For unknowns, use server-assigned unknown_id if available
+  if (f.unknown_id != null) {
+    const key = 'unknown_' + f.unknown_id;
+    if (!unknownKeyMap[key]) {
+      unknownKeyMap[key] = nextUnknownId++;
+    }
+    return key;
+  }
+  // Fallback: match by bbox center to existing unknown keys
+  const cx = (f.bbox[0] + f.bbox[2]) / 2;
+  const cy = (f.bbox[1] + f.bbox[3]) / 2;
+  let bestKey = null, bestDist = 80;
+  for (const [k, v] of Object.entries(personState)) {
+    if (!k.startsWith('unknown_') || !v._lastBbox) continue;
+    const ocx = (v._lastBbox[0] + v._lastBbox[2]) / 2;
+    const ocy = (v._lastBbox[1] + v._lastBbox[3]) / 2;
+    const dist = Math.abs(cx - ocx) + Math.abs(cy - ocy);
+    if (dist < bestDist) { bestDist = dist; bestKey = k; }
+  }
+  if (bestKey) return bestKey;
+  const newKey = 'unknown_auto_' + nextUnknownId;
+  unknownKeyMap[newKey] = nextUnknownId++;
+  return newKey;
 }
 
-function drawFaces(faces) {
-  faces.forEach(face => {
-    const [x1, y1, x2, y2] = face.bbox;
-    const color = face.alert ? '#ef4444' : (face.recognized ? '#22c55e' : '#eab308');
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+function _getDisplayName(key) {
+  if (!key.startsWith('unknown_')) return key;
+  const num = unknownKeyMap[key] || key.replace(/\D/g, '');
+  return 'Unknown #' + num;
+}
 
-    const label = face.recognized ? `${face.name} (${Math.round(face.confidence * 100)}%)` : 'Unknown';
-    ctx.fillStyle = color;
-    ctx.fillRect(x1, y1 - 20, ctx.measureText(label).width + 8, 18);
-    ctx.fillStyle = '#000';
-    ctx.font = '12px sans-serif';
-    ctx.fillText(label, x1 + 4, y1 - 6);
+function updateFaceStates(faces) {
+  const now = Date.now();
+  const seen = new Set();
 
-    // Engagement score badge for recognized faces
-    if (face.recognized && face.engagement_score > 0) {
-      const engLabel = `ENG: ${Math.round(face.engagement_score)}`;
-      const engColor = scoreColor(face.engagement_score);
-      const tw = ctx.measureText(engLabel).width + 8;
-      ctx.fillStyle = engColor;
-      ctx.fillRect(x2 - tw, y1 - 20, tw, 18);
-      ctx.fillStyle = '#000';
-      ctx.font = '10px sans-serif';
-      ctx.fillText(engLabel, x2 - tw + 4, y1 - 7);
+  faces.forEach(f => {
+    const key = _getTrackingKey(f);
+    // Attach tracking key and display name to face for use in drawFaceOverlays
+    f._trackingKey = key;
+    f._displayName = f.recognized ? f.name : _getDisplayName(key);
+    seen.add(key);
+
+    if (!personState[key]) {
+      personState[key] = {
+        displayScore: 0, targetScore: 0, displayRing: 0,
+        displayColor: '#4d8eff', targetColor: '#4d8eff',
+        deltaText: '', deltaColor: '', deltaTs: 0,
+        emotion: 'neutral', lastSeen: now,
+        firstSeen: now,  // Track when first detected (for quick-enroll)
+        // Animated signal scores
+        sigEmo: 0, sigAtt: 0, sigPrs: 0, sigRsp: 0,
+        tSigEmo: 0, tSigAtt: 0, tSigPrs: 0, tSigRsp: 0,
+        _lastBbox: null,
+      };
+    }
+    const ps = personState[key];
+    ps.targetScore = f.engagement_score || 0;
+    ps.emotion = f.emotion || 'neutral';
+    ps.lastSeen = now;
+    ps._lastBbox = f.bbox;
+    ps.targetColor = scoreColor(ps.targetScore).main;
+
+    // Signal scores
+    if (f.signal_scores) {
+      ps.tSigEmo = f.signal_scores.emotion || 0;
+      ps.tSigAtt = f.signal_scores.attention || 0;
+      ps.tSigPrs = f.signal_scores.presence || 0;
+      ps.tSigRsp = f.signal_scores.responsiveness || 0;
     }
 
-    if (face.emotion && face.recognized) {
-      const emoColors = { happy:'#22c55e', sad:'#ef4444', confused:'#f97316', distracted:'#eab308', neutral:'#94a3b8' };
-      ctx.fillStyle = emoColors[face.emotion] || '#94a3b8';
-      const emoLabel = face.emotion.toUpperCase();
-      ctx.fillRect(x1, y2 + 2, ctx.measureText(emoLabel).width + 8, 16);
-      ctx.fillStyle = '#000';
-      ctx.font = '10px sans-serif';
-      ctx.fillText(emoLabel, x1 + 4, y2 + 13);
+    // Delta
+    const delta = f.score_delta || 0;
+    if (Math.abs(delta) >= 2 && f.delta_signals) {
+      const ds = f.delta_signals;
+      if (delta > 0) {
+        const posSignals = [
+          { key: 'attention', val: ds.attention || 0 },
+          { key: 'emotion', val: ds.emotion || 0 },
+          { key: 'presence', val: ds.presence || 0 },
+          { key: 'responsiveness', val: ds.responsiveness || 0 },
+        ].sort((a, b) => b.val - a.val);
+        const top = posSignals[0];
+        let reason = 'focused';
+        if (top.key === 'emotion') reason = f.emotion === 'happy' ? 'engaged' : 'attentive';
+        else if (top.key === 'attention') reason = 'attentive';
+        else if (top.key === 'presence') reason = 'responsive';
+        ps.deltaText = '▲ ' + reason;
+        ps.deltaColor = '#00ff88';
+        ps.deltaTs = now;
+      } else {
+        const negSignals = [
+          { key: 'attention', val: ds.attention || 0 },
+          { key: 'emotion', val: ds.emotion || 0 },
+          { key: 'presence', val: ds.presence || 0 },
+          { key: 'responsiveness', val: ds.responsiveness || 0 },
+        ].sort((a, b) => a.val - b.val);
+        const top = negSignals[0];
+        let reason = 'distracted';
+        if (top.key === 'attention') reason = 'looking away';
+        else if (top.key === 'emotion') {
+          const em = { sad: 'low mood', confused: 'confused', distracted: 'distracted' };
+          reason = em[f.emotion] || 'distracted';
+        }
+        else if (top.key === 'presence') reason = 'inactive';
+        ps.deltaText = '▼ ' + reason;
+        ps.deltaColor = '#ff3366';
+        ps.deltaTs = now;
+      }
     }
+    if (ps.deltaTs && (now - ps.deltaTs) > 5000) ps.deltaText = '';
   });
+
+  // Update face count — ALL faces, not just recognized
+  document.getElementById('faceCountStat').textContent = seen.size;
+
+  // Clean up stale unknown entries (not seen for 5 seconds)
+  for (const key in personState) {
+    if (key.startsWith('unknown_') && (now - personState[key].lastSeen) > 5000) {
+      delete personState[key];
+    }
+  }
 }
 
-// ── Engagement UI ──────────────────────────────────────────────────────────
-function scoreColor(score) {
-  if (score >= 80) return 'var(--green)';
-  if (score >= 60) return 'var(--blue)';
-  if (score >= 40) return 'var(--yellow)';
-  return 'var(--red)';
-}
+// ── Render Loop ─────────────────────────────────────────────────────────
+function renderLoop(ts) {
+  const dt = ts - frameTime;
+  frameTime = ts;
+  frameCount++;
 
-function scoreColorHex(score) {
-  if (score >= 80) return '#22c55e';
-  if (score >= 60) return '#3b82f6';
-  if (score >= 40) return '#eab308';
-  return '#ef4444';
-}
+  const cw = canvas.width;
+  const ch = canvas.height;
 
-const emoSparkColors = { happy:'#22c55e', sad:'#ef4444', confused:'#f97316', distracted:'#eab308', neutral:'#64748b' };
+  // Clear
+  ctx.fillStyle = '#030712';
+  ctx.fillRect(0, 0, cw, ch);
 
-function updateEngagementUI(data) {
-  const classAvg = data.class_average || 0;
+  // Draw camera feed — from local video element or server feed image
+  let videoSource = null;
+  // Video dimensions (for drawing the image)
+  let vidW = 0, vidH = 0;
+  // Bbox coordinate space (for overlays — matches what server returns)
+  let bboxW = 0, bboxH = 0;
+
+  if (cameraMode === 'local' && localVideo && localVideo.videoWidth > 0) {
+    videoSource = localVideo;
+    vidW = localVideo.videoWidth;
+    vidH = localVideo.videoHeight;
+    // Server returns bbox coords in capture resolution (320xN), NOT video resolution
+    bboxW = lastCaptureW;
+    bboxH = lastCaptureH;
+  } else if (feedImg.complete && feedImg.naturalWidth > 0) {
+    videoSource = feedImg;
+    vidW = feedImg.naturalWidth;
+    vidH = feedImg.naturalHeight;
+    // Server camera: bbox coords match the image dimensions
+    bboxW = vidW;
+    bboxH = vidH;
+  }
+
+  if (videoSource) {
+    // Draw the video/image to fill the canvas (cover mode)
+    const vidScale = Math.max(cw / vidW, ch / vidH);
+    const dw = vidW * vidScale;
+    const dh = vidH * vidScale;
+    const dx = (cw - dw) / 2;
+    const dy = (ch - dh) / 2;
+    ctx.drawImage(videoSource, dx, dy, dw, dh);
+
+    // Cinematic dark overlay
+    ctx.fillStyle = 'rgba(3, 7, 18, 0.25)';
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle blue tint
+    ctx.fillStyle = 'rgba(0, 20, 60, 0.08)';
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Compute overlay scale: map bbox coords → canvas coords
+    // bbox coords are in bboxW×bboxH space, canvas is cw×ch
+    // Use same cover-fit logic so overlays align with the drawn video
+    const overlayScale = Math.max(cw / bboxW, ch / bboxH);
+    const overlayDw = bboxW * overlayScale;
+    const overlayDh = bboxH * overlayScale;
+    const overlayDx = (cw - overlayDw) / 2;
+    const overlayDy = (ch - overlayDh) / 2;
+
+    // Draw face overlays with correct coordinate mapping
+    drawFaceOverlays(lastFaces, bboxW, bboxH, overlayDx, overlayDy, overlayScale);
+  }
+
+  // Grid overlay (very subtle)
+  drawGrid(cw, ch);
+
+  // Particles
+  updateParticles();
+  drawParticles();
+
   // Lerp class average
-  displayClassAvg += (classAvg - displayClassAvg) * LERP_SPEED;
+  displayClassAvg += (lastClassAvg - displayClassAvg) * LERP;
   updateGauge(displayClassAvg);
 
-  // Build student data from faces + attendance
-  const recognizedFaces = (data.faces || []).filter(f => f.recognized);
+  // Lerp per-person
+  for (const name in personState) {
+    const ps = personState[name];
+    ps.displayScore += (ps.targetScore - ps.displayScore) * LERP;
+    ps.displayRing += (ps.targetScore - ps.displayRing) * RING_LERP;
+    ps.sigEmo += (ps.tSigEmo - ps.sigEmo) * LERP;
+    ps.sigAtt += (ps.tSigAtt - ps.sigAtt) * LERP;
+    ps.sigPrs += (ps.tSigPrs - ps.sigPrs) * LERP;
+    ps.sigRsp += (ps.tSigRsp - ps.sigRsp) * LERP;
+  }
+
+  requestAnimationFrame(renderLoop);
+}
+
+// ── Subtle grid overlay ─────────────────────────────────────────────────
+function drawGrid(cw, ch) {
+  ctx.strokeStyle = 'rgba(0, 212, 255, 0.02)';
+  ctx.lineWidth = 0.5;
+  const spacing = 60;
+  for (let x = spacing; x < cw; x += spacing) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+  }
+  for (let y = spacing; y < ch; y += spacing) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+  }
+}
+
+// ── Face Overlay Drawing ────────────────────────────────────────────────
+function drawFaceOverlays(faces, imgW, imgH, offsetX, offsetY, scale) {
+  if (!faces || faces.length === 0) return;
   const now = Date.now();
 
-  recognizedFaces.forEach(face => {
-    const name = face.name;
-    // Update sparkline
-    if (!sparklines[name]) sparklines[name] = [];
-    sparklines[name].push({ color: emoSparkColors[face.emotion] || '#64748b', ts: now });
-    // Keep last 30 seconds (at ~10fps = ~300 entries, trim to last 60)
-    if (sparklines[name].length > 60) sparklines[name] = sparklines[name].slice(-60);
-
-    // Smooth score
-    const target = face.engagement_score || 0;
-    if (!studentDisplayScores[name]) studentDisplayScores[name] = 0;
-    studentDisplayScores[name] += (target - studentDisplayScores[name]) * LERP_SPEED;
-  });
-
-  renderStudentCards(recognizedFaces);
-}
-
-function updateGauge(score) {
-  const circumference = 2 * Math.PI * 52;  // 326.73
-  const offset = circumference * (1 - score / 100);
-  const arc = document.getElementById('gaugeArc');
-  arc.style.strokeDashoffset = offset;
-  arc.style.stroke = scoreColorHex(score);
-  document.getElementById('gaugeScore').textContent = Math.round(score);
-  document.getElementById('gaugeScore').style.color = scoreColorHex(score);
-}
-
-function renderStudentCards(faces) {
-  if (!sessionId) return;
-  const container = document.getElementById('studentCards');
-  const noEl = document.getElementById('noAttendance');
-
-  if (faces.length === 0 && container.querySelectorAll('.student-card').length === 0) {
-    noEl.style.display = 'block';
-    return;
-  }
-  noEl.style.display = 'none';
-
-  // Merge with existing cards to avoid flicker — update in place
-  const existing = {};
-  container.querySelectorAll('.student-card').forEach(el => {
-    existing[el.dataset.name] = el;
-  });
-
   faces.forEach(face => {
-    const name = face.name;
-    const score = studentDisplayScores[name] || 0;
-    const bd = face.score_breakdown || {};
-    const emotion = face.emotion || 'neutral';
+    const [fx1, fy1, fx2, fy2] = face.bbox;
+    const x1 = fx1 * scale + offsetX;
+    const y1 = fy1 * scale + offsetY;
+    const x2 = fx2 * scale + offsetX;
+    const y2 = fy2 * scale + offsetY;
+    const bw = x2 - x1;
+    const bh = y2 - y1;
+    const cx = x1 + bw / 2;
+    const cy = y1 + bh / 2;
+    const radius = Math.max(bw, bh) * 0.6;
 
-    let card = existing[name];
-    if (!card) {
-      card = document.createElement('div');
-      card.className = 'student-card';
-      card.dataset.name = name;
-      container.appendChild(card);
+    const engagement = face.engagement_score || 0;
+    const sc = scoreColor(engagement);
+    const trackKey = face._trackingKey || (face.recognized ? face.name : null);
+    const ps = trackKey ? personState[trackKey] : null;
+    const displayScore = ps ? ps.displayScore : engagement;
+    const ringProgress = ps ? ps.displayRing / 100 : engagement / 100;
+
+    // ── 1. Outer engagement ring ──────────────────────────────────
+    if (ps) {
+      // Background ring
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Animated fill ring
+      const startAngle = -Math.PI / 2;
+      const endAngle = startAngle + (Math.PI * 2 * ringProgress);
+
+      ctx.strokeStyle = sc.main;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = sc.glow;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle, endAngle);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Pulsing glow ring (subtle)
+      const pulseAlpha = 0.08 + Math.sin(now * 0.003) * 0.04;
+      ctx.strokeStyle = sc.dim + pulseAlpha + ')';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 4, startAngle, endAngle);
+      ctx.stroke();
+
+      // Spawn particles along the ring edge periodically
+      if (frameCount % 8 === 0 && engagement > 30) {
+        const particleAngle = startAngle + Math.random() * (endAngle - startAngle);
+        spawnParticle(
+          cx + Math.cos(particleAngle) * radius,
+          cy + Math.sin(particleAngle) * radius,
+          sc.main, 0.5
+        );
+      }
     }
-    delete existing[name];
 
-    const sparkDots = (sparklines[name] || []).map(s =>
-      `<div class="spark-dot" style="background:${s.color}"></div>`
-    ).join('');
+    // ── 2. Corner brackets ────────────────────────────────────────
+    const recStatus = face.recognition_status || (face.recognized ? 'confirmed' : 'unknown');
+    const cornerLen = Math.min(bw, bh) * 0.25;
+    const cornerW = 2;
+    const pad = 4;
+    const bx1 = x1 - pad, by1 = y1 - pad, bx2 = x2 + pad, by2 = y2 + pad;
 
-    card.innerHTML = `
-      <div class="tooltip">
-        <div class="tooltip-row"><span class="tooltip-label">Emotion</span><span>${Math.round(bd.emotion_score || 0)}</span></div>
-        <div class="tooltip-row"><span class="tooltip-label">Attention</span><span>${Math.round(bd.attention_score || 0)}</span></div>
-        <div class="tooltip-row"><span class="tooltip-label">Presence</span><span>${Math.round(bd.presence_score || 0)}</span></div>
-        <div class="tooltip-row"><span class="tooltip-label">Responsive</span><span>${Math.round(bd.responsiveness_score || 0)}</span></div>
-      </div>
-      <div class="student-header">
-        <div class="present-dot yes"></div>
-        <div class="student-name">${name}</div>
-        ${face.alert ? '<div class="alert-indicator"></div>' : ''}
-        <span class="emotion-badge emotion-${emotion}">${emotion}</span>
-      </div>
-      <div class="engagement-bar-wrap">
-        <div class="engagement-bar" style="width:${Math.max(2, score)}%;background:${scoreColorHex(score)}"></div>
-      </div>
-      <div class="student-meta">
-        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.emotion_score)}"></div>EMO</div>
-        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.attention_score)}"></div>ATT</div>
-        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.presence_score)}"></div>PRS</div>
-        <div class="mini-indicator"><div class="mini-dot" style="background:${miniColor(bd.responsiveness_score)}"></div>RSP</div>
-        <div style="margin-left:auto;font-size:12px;font-weight:700;color:${scoreColorHex(score)}">${Math.round(score)}</div>
-      </div>
-      <div class="sparkline">${sparkDots}</div>
-    `;
+    let cornerColor, cornerGlow;
+    if (recStatus === 'confirmed') {
+      cornerColor = sc.main;
+      cornerGlow = sc.glow;
+    } else if (recStatus === 'pending') {
+      // Pulsing cyan for pending identification
+      const pendPulse = 0.5 + Math.sin(now * 0.006) * 0.5;
+      cornerColor = `rgba(0, 212, 255, ${pendPulse})`;
+      cornerGlow = `rgba(0, 212, 255, ${pendPulse * 0.6})`;
+    } else {
+      cornerColor = '#ffaa00';
+      cornerGlow = 'rgba(255,170,0,0.4)';
+    }
+    ctx.strokeStyle = cornerColor;
+    ctx.lineWidth = cornerW;
+    ctx.shadowColor = cornerGlow;
+    ctx.shadowBlur = 8;
+
+    // Top-left
+    ctx.beginPath();
+    ctx.moveTo(bx1 + cornerLen, by1); ctx.lineTo(bx1, by1); ctx.lineTo(bx1, by1 + cornerLen);
+    ctx.stroke();
+    // Top-right
+    ctx.beginPath();
+    ctx.moveTo(bx2 - cornerLen, by1); ctx.lineTo(bx2, by1); ctx.lineTo(bx2, by1 + cornerLen);
+    ctx.stroke();
+    // Bottom-left
+    ctx.beginPath();
+    ctx.moveTo(bx1 + cornerLen, by2); ctx.lineTo(bx1, by2); ctx.lineTo(bx1, by2 - cornerLen);
+    ctx.stroke();
+    // Bottom-right
+    ctx.beginPath();
+    ctx.moveTo(bx2 - cornerLen, by2); ctx.lineTo(bx2, by2); ctx.lineTo(bx2, by2 - cornerLen);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Faint connecting lines between corners
+    ctx.strokeStyle = recStatus === 'confirmed' ? sc.dim + '0.12)' :
+                      recStatus === 'pending' ? 'rgba(0, 212, 255, 0.12)' :
+                      'rgba(255,170,0,0.12)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(bx1 + cornerLen, by1); ctx.lineTo(bx2 - cornerLen, by1);
+    ctx.moveTo(bx1 + cornerLen, by2); ctx.lineTo(bx2 - cornerLen, by2);
+    ctx.moveTo(bx1, by1 + cornerLen); ctx.lineTo(bx1, by2 - cornerLen);
+    ctx.moveTo(bx2, by1 + cornerLen); ctx.lineTo(bx2, by2 - cornerLen);
+    ctx.stroke();
+
+    // ── 3. Name tag ──────────────────────────────────────────────
+    let displayName, tagAccent;
+    const confidence = face.confidence != null ? Math.round(face.confidence * 100) : null;
+    if (recStatus === 'pending') {
+      displayName = 'Identifying...';
+      tagAccent = '#00d4ff';
+    } else if (recStatus === 'confirmed') {
+      displayName = face._displayName || face.name;
+      if (confidence != null) displayName += ` (${confidence}%)`;
+      tagAccent = sc.main;
+    } else {
+      displayName = face._displayName || 'UNKNOWN';
+      tagAccent = '#ffaa00';
+    }
+    ctx.font = '600 12px "Inter", sans-serif';
+    const nameMetrics = ctx.measureText(displayName);
+    const nameW = nameMetrics.width;
+    const tagW = nameW + 20;
+    const tagH = recStatus === 'confirmed' && confidence != null ? 30 : 24;
+    const tagX = cx - tagW / 2;
+    const tagY = by1 - tagH - 8;
+
+    // Tag background
+    ctx.fillStyle = 'rgba(3, 7, 18, 0.75)';
+    roundRect(ctx, tagX, tagY, tagW, tagH, 6);
+    ctx.fill();
+
+    // Tag left accent line
+    ctx.fillStyle = tagAccent;
+    roundRect(ctx, tagX, tagY, 3, tagH, 2);
+    ctx.fill();
+
+    // Tag text — pulse for pending
+    if (recStatus === 'pending') {
+      const pulseA = 0.4 + Math.sin(now * 0.005) * 0.3;
+      ctx.fillStyle = `rgba(0, 212, 255, ${pulseA + 0.3})`;
+    } else {
+      ctx.fillStyle = '#fff';
+    }
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(displayName, tagX + 10, tagY + 12);
+
+    // Confidence bar under name (confirmed faces)
+    if (recStatus === 'confirmed' && confidence != null) {
+      const barY = tagY + 20;
+      const barW = tagW - 20;
+      const barFill = (confidence / 100) * barW;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      roundRect(ctx, tagX + 10, barY, barW, 3, 1.5);
+      ctx.fill();
+      ctx.fillStyle = sc.main;
+      if (barFill > 1) {
+        roundRect(ctx, tagX + 10, barY, barFill, 3, 1.5);
+        ctx.fill();
+      }
+    }
+
+    if (!ps) return;  // Only skip if no state at all (shouldn't happen)
+
+    // ── 4. Score display — large ─────────────────────────────────
+    const scoreStr = Math.round(ps.displayScore).toString();
+    ctx.font = '800 32px "JetBrains Mono", monospace';
+    ctx.fillStyle = sc.main;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.shadowColor = sc.glow;
+    ctx.shadowBlur = 16;
+    ctx.fillText(scoreStr, bx2 + 14, by1);
+    ctx.shadowBlur = 0;
+
+    // Score unit
+    ctx.font = '500 10px "Inter", sans-serif';
+    ctx.fillStyle = sc.dim + '0.5)';
+    const scoreW = ctx.measureText(scoreStr).width;
+    // hack: measure with the big font
+    ctx.font = '800 32px "JetBrains Mono", monospace';
+    const bigScoreW = ctx.measureText(scoreStr).width;
+    ctx.font = '500 10px "Inter", sans-serif';
+    ctx.fillText('/100', bx2 + 14 + bigScoreW + 2, by1 + 18);
+
+    // ── 5. Delta indicator ───────────────────────────────────────
+    if (ps.deltaText) {
+      const fadeAge = (now - ps.deltaTs) / 5000;
+      const fadeAlpha = Math.max(0, 1 - fadeAge);
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = ps.deltaColor;
+      ctx.globalAlpha = fadeAlpha;
+      ctx.fillText(ps.deltaText, bx2 + 14, by1 + 36);
+      ctx.globalAlpha = 1;
+    }
+
+    // ── 6. Emotion badge ─────────────────────────────────────────
+    const emoConfig = {
+      happy:      { icon: '😊', label: 'HAPPY',      color: '#00ff88' },
+      neutral:    { icon: '😐', label: 'NEUTRAL',    color: '#4d8eff' },
+      confused:   { icon: '🤔', label: 'CONFUSED',   color: '#ffaa00' },
+      sad:        { icon: '😔', label: 'SAD',         color: '#ff3366' },
+      distracted: { icon: '😤', label: 'DISTRACTED', color: '#ff3366' },
+    };
+    const emo = emoConfig[face.emotion] || emoConfig.neutral;
+    const emoBadgeW = 90;
+    const emoBadgeH = 22;
+    const emoBadgeX = cx - emoBadgeW / 2;
+    const emoBadgeY = by2 + 10;
+
+    ctx.fillStyle = 'rgba(3, 7, 18, 0.7)';
+    roundRect(ctx, emoBadgeX, emoBadgeY, emoBadgeW, emoBadgeH, 6);
+    ctx.fill();
+    ctx.strokeStyle = emo.color + '44';
+    ctx.lineWidth = 1;
+    roundRect(ctx, emoBadgeX, emoBadgeY, emoBadgeW, emoBadgeH, 6);
+    ctx.stroke();
+
+    ctx.font = '12px sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(emo.icon + ' ' + emo.label, emoBadgeX + emoBadgeW / 2, emoBadgeY + emoBadgeH / 2);
+
+    // ── 7. Signal bars — right side, below score ─────────────────
+    const sigLabels = ['EMO', 'ATT', 'PRS', 'RSP'];
+    const sigValues = [ps.sigEmo, ps.sigAtt, ps.sigPrs, ps.sigRsp];
+    const barX = bx2 + 14;
+    const barStartY = by1 + 58;
+    const barMaxW = 50;
+    const barH = 4;
+    const barGap = 14;
+
+    sigLabels.forEach((label, i) => {
+      const by = barStartY + i * barGap;
+      const val = Math.min(100, Math.max(0, sigValues[i]));
+      const sigSc = scoreColor(val);
+
+      // Label
+      ctx.font = '600 8px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(200, 215, 240, 0.4)';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, barX, by);
+
+      // Bar background
+      const barOX = barX + 28;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      roundRect(ctx, barOX, by - barH / 2, barMaxW, barH, 2);
+      ctx.fill();
+
+      // Bar fill
+      const fillW = (val / 100) * barMaxW;
+      if (fillW > 1) {
+        ctx.fillStyle = sigSc.main;
+        ctx.shadowColor = sigSc.glow;
+        ctx.shadowBlur = 4;
+        roundRect(ctx, barOX, by - barH / 2, fillW, barH, 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Value text
+      ctx.font = '700 8px "JetBrains Mono", monospace';
+      ctx.fillStyle = sigSc.main;
+      ctx.textAlign = 'left';
+      ctx.fillText(Math.round(val).toString(), barOX + barMaxW + 5, by);
+    });
+
+    // ── 7b. Psychology bar + behavioral flags + deception ──────
+    if (behavioralOverlayVisible && face.behavioral) {
+      const beh = face.behavioral;
+      const pyBarY = barStartY + 4 * barGap + 4;
+      const pyBarX = barX;
+      const pyBarW = 80;
+      const pyBarH = 5;
+
+      // Psychology bar: 5 segments
+      const pyScores = [
+        { val: beh.agreement_score || 0, color: '#00ff88' },    // Green = agreement
+        { val: beh.confidence_score || 0, color: '#4d8eff' },   // Blue = confidence
+        { val: beh.discomfort_score || 0, color: '#ff3366' },   // Red = discomfort
+        { val: beh.skepticism_score || 0, color: '#ffaa00' },   // Orange = skepticism
+        { val: beh.stress_score || 0, color: '#a855f7' },       // Purple = stress
+      ];
+      const totalPy = pyScores.reduce((s, p) => s + p.val, 0) || 1;
+
+      // Bar background
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      roundRect(ctx, pyBarX, pyBarY, pyBarW, pyBarH, 2);
+      ctx.fill();
+
+      // Segments
+      let segX = pyBarX;
+      pyScores.forEach(seg => {
+        const segW = (seg.val / totalPy) * pyBarW;
+        if (segW > 0.5) {
+          ctx.fillStyle = seg.color;
+          ctx.globalAlpha = 0.8;
+          roundRect(ctx, segX, pyBarY, segW, pyBarH, segW === pyBarW ? 2 : 0);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          segX += segW;
+        }
+      });
+
+      // Label
+      ctx.font = '600 7px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(200,215,240,0.35)';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText('PSY', pyBarX, pyBarY + pyBarH + 8);
+
+      // Behavioral flag emojis
+      const flagEmojiMap = {
+        lip_compression: '😬', jaw_tension: '😤', gaze_aversion: '👀',
+        freeze_response: '🧊', nodding: '👍', head_shaking: '🙅',
+        eyebrow_flash: '😮', asymmetric_expression: '🤨', brow_lowering: '😠',
+        leaning_forward: '🫡', duchenne_smile: '😊', social_smile: '🙂',
+        duping_delight: '😏', suppressed_emotion: '😶', chin_raise: '😤',
+        eye_widening: '👁️', elevated_blink: '😰', suppressed_blink: '😐',
+      };
+
+      if (beh.behavioral_flags && beh.behavioral_flags.length > 0) {
+        const flagY = pyBarY + pyBarH + 14;
+        let flagX = pyBarX;
+        ctx.font = '11px sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        beh.behavioral_flags.forEach(flag => {
+          const emoji = flagEmojiMap[flag] || '•';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(emoji, flagX, flagY);
+          flagX += 15;
+          // Wrap line if too wide
+          if (flagX > pyBarX + 85) { flagX = pyBarX; }
+        });
+      }
+
+      // Deception risk badge
+      const deceptionScore = beh.deception_risk_score || 0;
+      if (deceptionScore > 30) {
+        const drY = pyBarY + pyBarH + 30;
+        const drLabel = '⚠️ DECEPTION ' + Math.round(deceptionScore);
+        ctx.font = '700 8px "JetBrains Mono", monospace';
+        const drW = ctx.measureText(drLabel).width + 10;
+        const drH = 16;
+        // Badge bg
+        const drPulse = 0.6 + Math.sin(now * 0.006) * 0.3;
+        ctx.fillStyle = `rgba(255, 51, 102, ${0.15 * drPulse})`;
+        roundRect(ctx, pyBarX, drY, drW, drH, 4);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 51, 102, ${0.4 * drPulse})`;
+        ctx.lineWidth = 1;
+        roundRect(ctx, pyBarX, drY, drW, drH, 4);
+        ctx.stroke();
+        // Badge text
+        ctx.fillStyle = `rgba(255, 51, 102, ${drPulse})`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText(drLabel, pyBarX + 5, drY + drH / 2);
+      }
+    }
+
+    // ── 8. Speaking indicator ────────────────────────────────────
+    if (face.is_speaking) {
+      // Show 🎤 with pulse animation always when speaking
+      const speakPulse = 0.6 + Math.sin(now * 0.008) * 0.4;
+      const speakConf = face.speaker_confidence != null ? Math.round(face.speaker_confidence * 100) : null;
+      const speakLabel = '🎤 SPEAKING' + (speakConf != null ? ` ${speakConf}%` : '');
+
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      const labelW = ctx.measureText(speakLabel).width;
+      ctx.fillStyle = `rgba(168, 85, 247, ${speakPulse})`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.shadowColor = 'rgba(168, 85, 247, 0.6)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(speakLabel, cx - 12, by1 - tagH - 16);
+      ctx.shadowBlur = 0;
+
+      // Animated sound wave bars (3 bars)
+      const waveBaseX = cx + labelW / 2 - 4;
+      const waveBaseY = by1 - tagH - 22;
+      for (let bi = 0; bi < 3; bi++) {
+        const mouthAmp = face.mouth_movement || 0.5;
+        const barHeight = 4 + Math.abs(Math.sin(now * 0.008 + bi * 1.8)) * 10 * mouthAmp;
+        ctx.fillStyle = `rgba(168, 85, 247, ${0.6 + Math.sin(now * 0.006 + bi) * 0.3})`;
+        roundRect(ctx, waveBaseX + bi * 5, waveBaseY + (14 - barHeight) / 2, 3, barHeight, 1);
+        ctx.fill();
+      }
+
+      // Smooth animated purple glow ring
+      const glowA = 0.35 + Math.sin(now * 0.004) * 0.15 + Math.sin(now * 0.007) * 0.1;
+      const glowR = radius + 8 + Math.sin(now * 0.005) * 2;
+
+      ctx.strokeStyle = `rgba(168, 85, 247, ${glowA * 0.4})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR + 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(168, 85, 247, ${glowA})`;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = `rgba(168, 85, 247, ${glowA})`;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // ── 8b. Attention-to-speaker (meeting mode, non-speaker) ──
+    if (meetingModeActive && !face.is_speaking && face.attention_to_speaker != null) {
+      const attScore = Math.round(face.attention_to_speaker);
+      const attColor = attScore >= 70 ? '#00ff88' : attScore >= 40 ? '#4d8eff' : '#ff3366';
+      ctx.font = '600 9px "JetBrains Mono", monospace';
+      ctx.fillStyle = attColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('ATT→SPK ' + attScore, bx2 + 14, by1 + barStartY - by1 + barGap * 4 + 8);
+    }
+
+    // ── 9. Alert indicator ──────────────────────────────────────
+    if (face.alert) {
+      const alertPulse = 0.6 + Math.sin(now * 0.008) * 0.4;
+      ctx.strokeStyle = `rgba(255, 51, 102, ${alertPulse})`;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = 'rgba(255, 51, 102, 0.6)';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Alert icon
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = `rgba(255, 51, 102, ${alertPulse})`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('⚠ ALERT', cx, by1 - tagH - 16);
+    }
+
+    // ── 10. Quick-enroll prompt for stable unknowns ─────────────
+    if (!face.recognized && recStatus === 'unknown' && ps && (now - ps.firstSeen) > 5000) {
+      const qeW = 130, qeH = 22;
+      const qeX = cx - qeW / 2;
+      const qeY = by1 - tagH - 38;
+      const qePulse = 0.7 + Math.sin(now * 0.004) * 0.3;
+
+      ctx.fillStyle = `rgba(0, 212, 255, ${0.15 * qePulse})`;
+      roundRect(ctx, qeX, qeY, qeW, qeH, 8);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(0, 212, 255, ${0.4 * qePulse})`;
+      ctx.lineWidth = 1;
+      roundRect(ctx, qeX, qeY, qeW, qeH, 8);
+      ctx.stroke();
+
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = `rgba(0, 212, 255, ${qePulse})`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('👤 TAP TO IDENTIFY', qeX + qeW / 2, qeY + qeH / 2);
+
+      // Store hit area for click detection
+      if (!face._quickEnrollHit) face._quickEnrollHit = {};
+      face._quickEnrollHit.x = qeX;
+      face._quickEnrollHit.y = qeY;
+      face._quickEnrollHit.w = qeW;
+      face._quickEnrollHit.h = qeH;
+      face._quickEnrollHit.bbox = face.bbox;
+      face._quickEnrollHit.trackKey = trackKey;
+    }
   });
 
-  // Don't remove cards for students who were recently seen (they may just not be in this frame)
-  // Only remove if they've been gone for a while — we leave them for persistence
+  // Reset text align
+  ctx.textAlign = 'left';
 }
 
-function miniColor(score) {
-  score = score || 0;
-  if (score >= 70) return '#22c55e';
-  if (score >= 45) return '#eab308';
-  return '#ef4444';
+// ── Gauge ────────────────────────────────────────────────────────────────
+function updateGauge(score) {
+  const circ = 2 * Math.PI * 30;
+  const offset = circ * (1 - score / 100);
+  const fill = document.getElementById('gaugeFill');
+  const sc = scoreColor(score);
+  fill.style.strokeDashoffset = offset;
+  fill.setAttribute('stroke', sc.main);
+  fill.style.filter = `drop-shadow(0 0 6px ${sc.glow})`;
+
+  const el = document.getElementById('gaugeValue');
+  el.textContent = Math.round(score);
+  el.style.color = sc.main;
+  el.style.textShadow = `0 0 15px ${sc.glow}`;
 }
 
-// ── Alerts ─────────────────────────────────────────────────────────────────
+// ── Alerts ──────────────────────────────────────────────────────────────
+const alertedRecently = {};
+
 function processAlerts(faces) {
+  const now = Date.now();
   faces.forEach(face => {
     if (face.alert && face.recognized) {
-      const alert = { name: face.name, emotion: face.emotion, time: new Date().toLocaleTimeString() };
-      alerts.unshift(alert);
-      if (alerts.length > 10) alerts.pop();
-      renderAlerts();
+      if (alertedRecently[face.name] && (now - alertedRecently[face.name]) < 15000) return;
+      alertedRecently[face.name] = now;
+      alertCount++;
+      showToast(face.name, face.emotion);
+      document.getElementById('alertCountStat').textContent = alertCount;
+      const badge = document.getElementById('alertBadge');
+      document.getElementById('alertBadgeNum').textContent = alertCount;
+      badge.classList.add('show');
     }
   });
 }
 
-function renderAlerts() {
-  const el = document.getElementById('alertsList');
-  if (alerts.length === 0) { el.innerHTML = '<span style="color:var(--muted);font-size:12px">No alerts</span>'; return; }
-  el.innerHTML = alerts.map(a =>
-    `<div class="alert-item"><span class="alert-badge">⚠</span><strong>${a.name}</strong> appears <em>${a.emotion}</em> <span style="color:var(--muted);margin-left:auto">${a.time}</span></div>`
-  ).join('');
+function showToast(name, emotion) {
+  const container = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div class="toast-icon">⚡</div><span>${name} — ${emotion} sustained for >10s</span>`;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('fade-out');
+    setTimeout(() => el.remove(), 400);
+  }, 6000);
 }
 
-// ── Enroll ─────────────────────────────────────────────────────────────────
+// ── Canvas Helpers ──────────────────────────────────────────────────────
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+// ── Enroll ───────────────────────────────────────────────────────────────
+function openEnrollModal() {
+  document.getElementById('enrollModal').classList.add('show');
+  loadPersons();
+}
+function closeEnrollModal() {
+  document.getElementById('enrollModal').classList.remove('show');
+}
+
 document.getElementById('photoInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -517,17 +1967,14 @@ document.getElementById('photoInput').addEventListener('change', (e) => {
 async function enrollPerson() {
   const name = document.getElementById('enrollName').value.trim();
   const file = document.getElementById('photoInput').files[0];
-  if (!name) { alert('Enter a name'); return; }
-  if (!file) { alert('Select a photo'); return; }
-
+  if (!name) return alert('Enter a name');
+  if (!file) return alert('Select a photo');
   const fd = new FormData();
   fd.append('name', name);
   fd.append('photo', file);
-
   const res = await fetch('/enroll', { method: 'POST', body: fd });
   const data = await res.json();
-  if (!res.ok) { alert(data.detail || 'Enrollment failed'); return; }
-
+  if (!res.ok) return alert(data.detail || 'Failed');
   document.getElementById('enrollName').value = '';
   document.getElementById('photoInput').value = '';
   document.getElementById('uploadPreview').style.display = 'none';
@@ -537,15 +1984,33 @@ async function enrollPerson() {
 
 async function captureForEnroll() {
   const name = document.getElementById('enrollName').value.trim();
-  if (!name) { alert('Enter a name first'); return; }
-
-  canvas.toBlob(async (blob) => {
+  if (!name) return alert('Enter a name first');
+  const tmpCanvas = document.createElement('canvas');
+  // Use local video if available, otherwise feedImg from server
+  let source, sw, sh;
+  if (cameraMode === 'local' && localVideo && localVideo.videoWidth > 0) {
+    source = localVideo;
+    sw = localVideo.videoWidth;
+    sh = localVideo.videoHeight;
+  } else {
+    source = feedImg;
+    sw = feedImg.naturalWidth || 640;
+    sh = feedImg.naturalHeight || 480;
+  }
+  tmpCanvas.width = sw;
+  tmpCanvas.height = sh;
+  tmpCanvas.getContext('2d').drawImage(source, 0, 0);
+  tmpCanvas.toBlob(async (blob) => {
     const fd = new FormData();
     fd.append('name', name);
     fd.append('photo', blob, 'capture.jpg');
+    fd.append('live', '1');  // Use same detection pipeline for consistent embeddings
     const res = await fetch('/enroll', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (!res.ok) { alert(data.detail || 'Enrollment failed'); return; }
+    if (!res.ok) { const d = await res.json(); return alert(d.detail || 'Failed'); }
+    // Show success feedback
+    const btn = document.querySelector('.btn-enroll[onclick*="captureForEnroll"]') ||
+                document.querySelectorAll('.modal-actions .btn')[1];
+    if (btn) { const orig = btn.textContent; btn.textContent = '✅ ENROLLED!'; setTimeout(() => btn.textContent = orig, 1500); }
     document.getElementById('enrollName').value = '';
     loadPersons();
   }, 'image/jpeg', 0.95);
@@ -553,18 +2018,17 @@ async function captureForEnroll() {
 
 async function loadPersons() {
   const persons = await fetch('/persons').then(r => r.json());
-  document.getElementById('personCount').textContent = persons.length;
+  personCount = persons.length;
+  document.getElementById('enrolledCount').textContent = personCount;
   const el = document.getElementById('personsList');
   el.innerHTML = persons.map(p => `
     <div class="person-item">
-      <img class="person-avatar" src="${p.photo_path ? '/' + p.photo_path : ''}" onerror="this.style.background='var(--border)'" />
-      <div style="flex:1;min-width:0">
-        <div class="person-name">${p.name}</div>
-        <div class="person-date">${new Date(p.enrolled_at).toLocaleDateString()}</div>
-      </div>
-      <button class="btn btn-danger btn-sm" onclick="deletePerson(${p.id})">✕</button>
+      <img class="person-avatar" src="${p.photo_path ? '/' + p.photo_path : ''}"
+        onerror="this.style.background='rgba(0,212,255,0.08)'" />
+      <div class="person-name">${p.name}</div>
+      <button class="person-del" onclick="deletePerson(${p.id})">✕</button>
     </div>
-  `).join('') || '<span style="color:var(--muted);font-size:12px">No people enrolled</span>';
+  `).join('') || '<div style="color:var(--text-secondary);font-size:12px;padding:8px">No students enrolled</div>';
 }
 
 async function deletePerson(id) {
@@ -573,60 +2037,44 @@ async function deletePerson(id) {
   loadPersons();
 }
 
-// ── Session ────────────────────────────────────────────────────────────────
+// ── Session ─────────────────────────────────────────────────────────────
 async function startSession() {
-  const name = document.getElementById('sessionName').value.trim();
   const res = await fetch('/attendance/start', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: name || null })
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: null })
   });
   const data = await res.json();
   sessionId = data.session_id;
   sessionStartTime = Date.now();
   document.getElementById('startBtn').disabled = true;
   document.getElementById('stopBtn').disabled = false;
-  document.getElementById('noAttendance').textContent = 'Waiting for students...';
+  document.getElementById('sessionTimer').classList.remove('inactive');
   sessionTimerInterval = setInterval(updateTimer, 1000);
-  // Clear previous student data
-  studentDisplayScores = {};
-  sparklines = {};
+  for (const k in personState) delete personState[k];
   displayClassAvg = 0;
-  updateGauge(0);
-  document.getElementById('studentCards').innerHTML =
-    '<div id="noAttendance" style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">Waiting for students...</div>';
+  alertCount = 0;
+  document.getElementById('alertCountStat').textContent = '0';
+  document.getElementById('alertBadge').classList.remove('show');
 }
 
 async function stopSession() {
   const btn = document.getElementById('stopBtn');
   btn.disabled = true;
-
-  // If recording, show transcription spinner
-  if (isRecording) {
-    showTranscriptModal(true);
-  }
-
+  if (isRecording) showTranscriptModal(true);
   const res = await fetch('/attendance/stop', { method: 'POST' });
   const data = await res.json();
-
-  // If was recording, fetch transcript
   if (isRecording) {
     isRecording = false;
     document.getElementById('recordBtn').classList.remove('active');
-    document.getElementById('recordBtn').textContent = '🎙️ Record Lesson';
-    // Fetch transcript from session
+    document.getElementById('recordBtn').querySelector('span').textContent = 'RECORD';
     const tr = await fetch(`/attendance/sessions/${data.session_id}/transcript`).then(r => r.json());
-    if (tr.transcript) {
-      showTranscriptContent(tr.transcript, tr.summary);
-    } else {
-      closeTranscriptModal();
-    }
+    if (tr.transcript) showTranscriptContent(tr.transcript, tr.summary);
+    else closeTranscriptModal();
   }
-
-  sessionId = null;
-  sessionStartTime = null;
+  sessionId = null; sessionStartTime = null;
   clearInterval(sessionTimerInterval);
   document.getElementById('sessionTimer').textContent = '00:00:00';
+  document.getElementById('sessionTimer').classList.add('inactive');
   document.getElementById('startBtn').disabled = false;
   btn.disabled = false;
 }
@@ -640,59 +2088,349 @@ function updateTimer() {
   document.getElementById('sessionTimer').textContent = `${h}:${m}:${s}`;
 }
 
-// ── Recording ──────────────────────────────────────────────────────────────
+// ── Recording ───────────────────────────────────────────────────────────
 async function toggleRecording() {
-  if (!sessionId) { alert('Start a session first'); return; }
+  if (!sessionId) return alert('Start a session first');
   const btn = document.getElementById('recordBtn');
-
   if (!isRecording) {
     await fetch('/recording/start', { method: 'POST' });
     isRecording = true;
     btn.classList.add('active');
-    btn.textContent = '🎙️ Recording...';
+    btn.querySelector('span').textContent = 'RECORDING';
   } else {
     btn.disabled = true;
-    btn.textContent = '🎙️ Stopping...';
+    btn.querySelector('span').textContent = 'STOPPING';
     showTranscriptModal(true);
     const res = await fetch('/recording/stop', { method: 'POST' });
     const data = await res.json();
     isRecording = false;
     btn.classList.remove('active');
-    btn.textContent = '🎙️ Record Lesson';
+    btn.querySelector('span').textContent = 'RECORD';
     btn.disabled = false;
-    if (data.transcript) {
-      showTranscriptContent(data.transcript, data.summary);
-    } else {
-      closeTranscriptModal();
-    }
+    if (data.transcript) showTranscriptContent(data.transcript, data.summary);
+    else closeTranscriptModal();
   }
 }
 
 function showTranscriptModal(loading) {
-  document.getElementById('transcriptModal').style.display = 'flex';
+  document.getElementById('transcriptModal').classList.add('show');
   document.getElementById('transcriptSpinner').style.display = loading ? 'block' : 'none';
   document.getElementById('transcriptContent').style.display = loading ? 'none' : 'block';
 }
-
 function showTranscriptContent(text, summary) {
   document.getElementById('transcriptSpinner').style.display = 'none';
   document.getElementById('transcriptContent').style.display = 'block';
   document.getElementById('transcriptSummary').textContent = summary || '';
   document.getElementById('transcriptText').textContent = text || '';
 }
-
 function closeTranscriptModal() {
-  document.getElementById('transcriptModal').style.display = 'none';
+  document.getElementById('transcriptModal').classList.remove('show');
 }
 
-async function exportCSV() {
-  if (!sessionId) { alert('No active session'); return; }
-  window.open(`/attendance/sessions/${sessionId}/export`);
+// ── Meeting Mode: Mini Transcript ────────────────────────────────────────
+let _lastTranscriptCount = 0;
+
+function updateMiniTranscript(utterances, insightText) {
+  const el = document.getElementById('miniTranscript');
+  const last5 = utterances.slice(-5);
+  const newHtml = last5.map(u => {
+    const name = u.speaker_name || 'Unknown';
+    if (!speakerColorMap[name]) speakerColorMap[name] = speakerColorIdx++;
+    const colorClass = 's' + (speakerColorMap[name] % 4);
+    // Format timestamp
+    let ts = '';
+    if (u.timestamp) {
+      const d = new Date(u.timestamp * 1000);
+      ts = d.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } else if (u.time) {
+      ts = u.time;
+    }
+    const insightLine = u.insight ? `<span class="insight-text">${u.insight}</span>` : '';
+    return `<div class="mini-transcript-item" style="animation: toast-in 0.3s ease">
+      ${ts ? `<span class="timestamp">${ts}</span>` : ''}
+      <span class="speaker ${colorClass}">${name}:</span>
+      "${u.text}"
+      ${insightLine}
+    </div>`;
+  }).join('');
+
+  // Only update DOM if content changed (avoid flicker)
+  if (el.innerHTML !== newHtml) {
+    el.innerHTML = newHtml;
+    // Smooth scroll to bottom if new items arrived
+    if (last5.length > _lastTranscriptCount) {
+      el.scrollTop = el.scrollHeight;
+    }
+    _lastTranscriptCount = last5.length;
+  }
 }
 
-// ── Init ───────────────────────────────────────────────────────────────────
-loadPersons();
-connectWS();
+// ── Quick-Enroll from Live Feed ──────────────────────────────────────────
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+
+  for (const face of lastFaces) {
+    if (!face._quickEnrollHit) continue;
+    const h = face._quickEnrollHit;
+    if (clickX >= h.x && clickX <= h.x + h.w && clickY >= h.y && clickY <= h.y + h.h) {
+      openQuickEnroll(h.bbox, h.trackKey);
+      break;
+    }
+  }
+});
+
+function openQuickEnroll(bbox, trackKey) {
+  const overlay = document.getElementById('quickEnrollOverlay');
+  const preview = document.getElementById('quickEnrollPreview');
+  const nameInput = document.getElementById('quickEnrollName');
+  const successEl = document.getElementById('quickEnrollSuccess');
+  const formEl = document.getElementById('quickEnrollForm');
+
+  // Capture face crop at full resolution from localVideo
+  let source, sw, sh;
+  if (cameraMode === 'local' && localVideo && localVideo.videoWidth > 0) {
+    source = localVideo; sw = localVideo.videoWidth; sh = localVideo.videoHeight;
+  } else {
+    source = feedImg; sw = feedImg.naturalWidth || 640; sh = feedImg.naturalHeight || 480;
+  }
+
+  // Scale bbox from capture coords to full video coords
+  const scaleX = sw / lastCaptureW;
+  const scaleY = sh / lastCaptureH;
+  const [bx1, by1, bx2, by2] = bbox;
+  const pad = 30;
+  const cx1 = Math.max(0, Math.round(bx1 * scaleX) - pad);
+  const cy1 = Math.max(0, Math.round(by1 * scaleY) - pad);
+  const cx2 = Math.min(sw, Math.round(bx2 * scaleX) + pad);
+  const cy2 = Math.min(sh, Math.round(by2 * scaleY) + pad);
+  const cw = cx2 - cx1, ch = cy2 - cy1;
+
+  const cropCanvas = document.createElement('canvas');
+  cropCanvas.width = cw; cropCanvas.height = ch;
+  cropCanvas.getContext('2d').drawImage(source, cx1, cy1, cw, ch, 0, 0, cw, ch);
+  preview.src = cropCanvas.toDataURL('image/jpeg', 0.95);
+
+  // Store crop canvas for enrollment
+  overlay._cropCanvas = cropCanvas;
+  overlay._trackKey = trackKey;
+
+  successEl.style.display = 'none';
+  formEl.style.display = 'block';
+  nameInput.value = '';
+  overlay.classList.add('show');
+  setTimeout(() => nameInput.focus(), 100);
+}
+
+function closeQuickEnroll() {
+  document.getElementById('quickEnrollOverlay').classList.remove('show');
+}
+
+async function submitQuickEnroll() {
+  const overlay = document.getElementById('quickEnrollOverlay');
+  const name = document.getElementById('quickEnrollName').value.trim();
+  if (!name) return;
+
+  const cropCanvas = overlay._cropCanvas;
+  if (!cropCanvas) return;
+
+  const btn = document.getElementById('quickEnrollSubmit');
+  btn.disabled = true;
+  btn.textContent = 'ENROLLING...';
+
+  cropCanvas.toBlob(async (blob) => {
+    try {
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('photo', blob, 'quick-enroll.jpg');
+      fd.append('live', '1');
+      const res = await fetch('/enroll', { method: 'POST', body: fd });
+      if (!res.ok) {
+        const d = await res.json();
+        alert(d.detail || 'Enrollment failed');
+        btn.disabled = false;
+        btn.textContent = 'ENROLL';
+        return;
+      }
+      // Success — show feedback then auto-close
+      document.getElementById('quickEnrollForm').style.display = 'none';
+      document.getElementById('quickEnrollSuccess').style.display = 'block';
+      document.getElementById('quickEnrollSuccess').textContent = `✅ ${name} enrolled!`;
+      loadPersons();
+      setTimeout(closeQuickEnroll, 1200);
+    } catch (err) {
+      alert('Enrollment failed: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'ENROLL';
+    }
+  }, 'image/jpeg', 0.95);
+}
+
+// ── Behavioral Summary Bar ───────────────────────────────────────────────
+function updateBehavioralSummaryBar(faces) {
+  if (!behavioralOverlayVisible) return;
+  const bar = document.getElementById('behavioralSummaryBar');
+  if (!faces || faces.length < 2) {
+    bar.classList.remove('show');
+    return;
+  }
+  bar.classList.add('show');
+
+  // Room mood: average agreement scores
+  let totalAgreement = 0, totalEngagement = 0, behavCount = 0, alertTexts = [];
+  faces.forEach(f => {
+    totalEngagement += (f.engagement_score || 0);
+    if (f.behavioral) {
+      totalAgreement += (f.behavioral.agreement_score || 0);
+      behavCount++;
+      if (f.behavioral.deception_risk_score > 30) {
+        alertTexts.push((f._displayName || f.name || 'Unknown') + ': deception risk');
+      }
+    }
+  });
+
+  const avgAgreement = behavCount > 0 ? totalAgreement / behavCount : 50;
+  const avgEngagement = totalEngagement / faces.length;
+  const moodEl = document.getElementById('bsbMood');
+  if (avgAgreement >= 60) moodEl.textContent = '😊 Positive';
+  else if (avgAgreement >= 35) moodEl.textContent = '😐 Neutral';
+  else moodEl.textContent = '😟 Tense';
+
+  // Engagement with trend
+  const engEl = document.getElementById('bsbEngagement');
+  const trend = lastEngagementTrend != null ? (avgEngagement > lastEngagementTrend + 2 ? ' ▲' : avgEngagement < lastEngagementTrend - 2 ? ' ▼' : ' →') : '';
+  engEl.textContent = Math.round(avgEngagement) + '/100' + trend;
+  engEl.style.color = avgEngagement >= 70 ? '#00ff88' : avgEngagement >= 40 ? '#4d8eff' : '#ff3366';
+  lastEngagementTrend = avgEngagement;
+
+  // Alerts
+  const alertEl = document.getElementById('bsbAlerts');
+  if (alertTexts.length > 0) {
+    alertEl.textContent = alertTexts.length + ' — ' + alertTexts[0];
+    alertEl.style.color = '#ff3366';
+  } else {
+    alertEl.textContent = '0';
+    alertEl.style.color = 'var(--text-primary)';
+  }
+}
+
+// ── Meeting Mode Overlay ─────────────────────────────────────────────────
+function updateMeetingModeOverlay(data) {
+  const overlay = document.getElementById('meetingModeOverlay');
+  if (!meetingModeActive || !behavioralOverlayVisible) {
+    overlay.classList.remove('show');
+    return;
+  }
+  overlay.classList.add('show');
+
+  // Speaker name and duration
+  const speakerEl = document.getElementById('mmoSpeaker');
+  const durationEl = document.getElementById('mmoDuration');
+  if (data.speaker) {
+    const name = data.speaker.name || 'Unknown';
+    if (name !== lastMeetingSpeaker) {
+      lastMeetingSpeaker = name;
+      meetingSpeakerStart = Date.now();
+    }
+    const dur = Math.floor((Date.now() - meetingSpeakerStart) / 1000);
+    speakerEl.textContent = '🎤 ' + name;
+    durationEl.textContent = dur + 's';
+  } else {
+    speakerEl.textContent = '—';
+    durationEl.textContent = '';
+  }
+
+  // Recent transcript (last 3)
+  const transcriptEl = document.getElementById('mmoTranscript');
+  if (data.recent_utterances && data.recent_utterances.length > 0) {
+    const last3 = data.recent_utterances.slice(-3);
+    transcriptEl.innerHTML = last3.map(u => {
+      const name = u.speaker_name || 'Unknown';
+      // Simple sentiment from text keywords
+      let sentClass = 'sentiment-neutral';
+      if (u.sentiment === 'positive' || (u.text && /great|good|agree|yes|exactly|love/i.test(u.text))) sentClass = 'sentiment-positive';
+      else if (u.sentiment === 'negative' || (u.text && /no|disagree|bad|wrong|issue|problem/i.test(u.text))) sentClass = 'sentiment-negative';
+      return `<div class="mmo-utt ${sentClass}"><span class="utt-speaker">${name}:</span> "${u.text}"</div>`;
+    }).join('');
+  }
+
+  // Key moments
+  const momentsEl = document.getElementById('mmoMoments');
+  if (data.key_moments != null) {
+    meetingKeyMoments = data.key_moments;
+  }
+  momentsEl.textContent = meetingKeyMoments > 0 ? '⚡ ' + meetingKeyMoments + ' key moments' : '';
+}
+
+// ── Keyboard Shortcuts ───────────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  // Don't trigger when typing in input fields
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const key = e.key.toUpperCase();
+
+  if (key === 'M') {
+    toggleMeetingMode();
+  } else if (key === 'T') {
+    window.open('/tactical.html', '_blank');
+  } else if (key === 'D') {
+    window.open('/dashboard.html', '_blank');
+  } else if (key === 'B') {
+    behavioralOverlayVisible = !behavioralOverlayVisible;
+    document.body.classList.toggle('behavioral-overlay-hidden', !behavioralOverlayVisible);
+    if (!behavioralOverlayVisible) {
+      document.getElementById('behavioralSummaryBar').classList.remove('show');
+      document.getElementById('meetingModeOverlay').classList.remove('show');
+    }
+  } else if (key === 'R') {
+    if (meetingModeActive) {
+      fetch('/meeting/report', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => { if (d.report_url) window.open(d.report_url, '_blank'); })
+        .catch(() => {});
+    }
+  }
+});
+
+// ── Init ────────────────────────────────────────────────────────────────
+async function init() {
+  loadPersons();
+
+  // Try local camera first, fall back to server camera
+  const hasLocal = await initLocalCamera();
+  if (!hasLocal) {
+    setCamSource('server');
+  }
+
+  connectWS();
+  requestAnimationFrame(renderLoop);
+}
+init();
+
+  // ── Meeting Mode Toggle ───────────────────────────────────────────
+  async function toggleMeetingMode() {
+    const btn = document.getElementById('meetingBtn');
+    if (!meetingModeActive) {
+      const res = await fetch('/meeting/start', { method: 'POST' });
+      if (res.ok) {
+        meetingModeActive = true;
+        btn.textContent = '🤝 EXIT MEETING';
+        btn.style.background = 'rgba(99,102,241,0.5)';
+        btn.style.color = '#fff';
+        document.getElementById('meetingIndicator')?.classList.add('show');
+      }
+    } else {
+      const res = await fetch('/meeting/stop', { method: 'POST' });
+      if (res.ok) {
+        meetingModeActive = false;
+        btn.textContent = '🤝 MEETING MODE';
+        btn.style.background = 'rgba(99,102,241,0.2)';
+        btn.style.color = '#a5b4fc';
+        document.getElementById('meetingIndicator')?.classList.remove('show');
+      }
+    }
+  }
 </script>
 </body>
 </html>

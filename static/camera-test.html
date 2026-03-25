@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera Diagnostics</title>
+<style>
+  body { background: #0a0a1a; color: #e0e0e0; font-family: 'JetBrains Mono', monospace; padding: 24px; }
+  h1 { color: #00d4ff; font-size: 20px; margin-bottom: 16px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #1a1a3a; }
+  .label { color: #888; min-width: 260px; }
+  .pass { color: #00ff88; font-weight: bold; }
+  .fail { color: #ff3366; font-weight: bold; }
+  .warn { color: #ffaa00; font-weight: bold; }
+  .info { color: #4d8eff; }
+  #videoPreview { width: 320px; height: 240px; background: #111; border: 1px solid #333; margin-top: 16px; }
+  pre { background: #111; padding: 12px; border-radius: 8px; font-size: 12px; overflow-x: auto; margin-top: 8px; white-space: pre-wrap; }
+  button { background: #00d4ff; color: #000; border: none; padding: 10px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 16px; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>📷 Camera Diagnostics</h1>
+<div id="results"></div>
+<button onclick="runDiagnostics()">🔄 Re-run Diagnostics</button>
+<h3 style="color:#00d4ff;margin-top:24px">Live Preview</h3>
+<video id="videoPreview" autoplay playsinline muted></video>
+<pre id="log"></pre>
+
+<script>
+const R = document.getElementById('results');
+const L = document.getElementById('log');
+let logLines = [];
+
+function log(msg) { logLines.push(`[${new Date().toISOString()}] ${msg}`); L.textContent = logLines.join('\n'); }
+function row(label, value, cls) { return `<div class="row"><span class="label">${label}</span><span class="${cls}">${value}</span></div>`; }
+
+async function runDiagnostics() {
+  R.innerHTML = '<div style="color:#00d4ff">Running diagnostics...</div>';
+  logLines = [];
+  let html = '';
+
+  // 1. Protocol
+  html += row('Protocol', location.protocol, location.protocol === 'https:' ? 'pass' : 'warn');
+  log('Protocol: ' + location.protocol);
+
+  // 2. User Agent
+  html += row('User Agent', navigator.userAgent, 'info');
+  log('UA: ' + navigator.userAgent);
+
+  // 3. navigator.mediaDevices
+  const hasMediaDevices = !!navigator.mediaDevices;
+  html += row('navigator.mediaDevices', hasMediaDevices ? 'YES' : 'NO', hasMediaDevices ? 'pass' : 'fail');
+  log('mediaDevices available: ' + hasMediaDevices);
+
+  // 4. getUserMedia function
+  const hasGUM = hasMediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+  html += row('getUserMedia function', hasGUM ? 'YES' : 'NO', hasGUM ? 'pass' : 'fail');
+
+  // 5. Permissions API
+  try {
+    const perm = await navigator.permissions.query({ name: 'camera' });
+    html += row('Permissions API → camera', perm.state, perm.state === 'granted' ? 'pass' : perm.state === 'prompt' ? 'warn' : 'fail');
+    log('Permission state: ' + perm.state);
+  } catch (e) {
+    html += row('Permissions API → camera', 'Not supported: ' + e.message, 'warn');
+    log('Permissions API error: ' + e.message);
+  }
+
+  // 6. enumerateDevices (before getUserMedia)
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const videoDevs = devs.filter(d => d.kind === 'videoinput');
+    html += row('enumerateDevices (pre-grant)', `${videoDevs.length} video inputs of ${devs.length} total`, videoDevs.length > 0 ? 'pass' : 'warn');
+    videoDevs.forEach((d, i) => {
+      html += row(`  └ Device ${i}`, `${d.label || '(no label)'} [${d.deviceId.slice(0,12)}...]`, 'info');
+      log(`Video device ${i}: ${d.label || '(no label)'} id=${d.deviceId}`);
+    });
+  } catch (e) {
+    html += row('enumerateDevices', 'FAILED: ' + e.message, 'fail');
+    log('enumerateDevices error: ' + e.message);
+  }
+
+  // 7. getUserMedia attempt
+  let stream = null;
+  try {
+    log('Calling getUserMedia({ video: true })...');
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const track = stream.getVideoTracks()[0];
+    const settings = track.getSettings();
+    html += row('getUserMedia({ video: true })', 'SUCCESS', 'pass');
+    html += row('  └ Track label', track.label, 'info');
+    html += row('  └ Track state', track.readyState, track.readyState === 'live' ? 'pass' : 'fail');
+    html += row('  └ Resolution', `${settings.width}x${settings.height}`, 'info');
+    html += row('  └ Frame rate', settings.frameRate, 'info');
+    log(`Track: ${track.label}, state=${track.readyState}, ${settings.width}x${settings.height}@${settings.frameRate}fps`);
+
+    // Show preview
+    const vid = document.getElementById('videoPreview');
+    vid.srcObject = stream;
+    vid.onloadedmetadata = () => {
+      log(`Video element: ${vid.videoWidth}x${vid.videoHeight}, readyState=${vid.readyState}`);
+      html += row('  └ Video element size', `${vid.videoWidth}x${vid.videoHeight}`, vid.videoWidth > 0 ? 'pass' : 'fail');
+    };
+  } catch (e) {
+    html += row('getUserMedia({ video: true })', `FAILED: ${e.name}: ${e.message}`, 'fail');
+    log(`getUserMedia FAILED: ${e.name}: ${e.message}`);
+  }
+
+  // 8. enumerateDevices (post-grant) — labels should now be visible
+  if (stream) {
+    try {
+      const devs2 = await navigator.mediaDevices.enumerateDevices();
+      const videoDevs2 = devs2.filter(d => d.kind === 'videoinput');
+      html += row('enumerateDevices (post-grant)', `${videoDevs2.length} video inputs`, videoDevs2.length > 0 ? 'pass' : 'fail');
+      videoDevs2.forEach((d, i) => {
+        html += row(`  └ Device ${i}`, `${d.label || '(no label)'} [${d.deviceId.slice(0,12)}...]`, 'info');
+      });
+    } catch (e) {
+      html += row('enumerateDevices (post)', 'FAILED: ' + e.message, 'fail');
+    }
+  }
+
+  // 9. WebSocket connectivity test
+  try {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    html += row('WebSocket endpoint', `${proto}//${location.host}/ws/process`, 'info');
+    log('WebSocket test skipped (non-destructive diagnostics only)');
+  } catch(e) {}
+
+  R.innerHTML = html;
+}
+
+runDiagnostics();
+</script>
+</body>
+</html>

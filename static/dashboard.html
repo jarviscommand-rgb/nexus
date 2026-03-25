@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS — Engagement Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600;700;800&display=swap');
+
+  :root {
+    --cyan: #00d4ff;
+    --green: #00ff88;
+    --red: #ff3366;
+    --blue: #4d8eff;
+    --amber: #ffaa00;
+    --purple: #a855f7;
+    --bg: #030712;
+    --bg-card: rgba(8, 12, 30, 0.85);
+    --border: rgba(0, 212, 255, 0.12);
+    --text: #e8edf5;
+    --text-dim: rgba(200, 215, 240, 0.5);
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh; overflow-x: hidden;
+  }
+
+  /* ── Header ──────────────────────────────────────────────────── */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px;
+    background: rgba(3, 7, 18, 0.9);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(20px);
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .header h1 {
+    font-family: var(--mono); font-size: 16px; font-weight: 800;
+    letter-spacing: 3px; color: var(--cyan);
+    text-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+  .header .subtitle {
+    font-size: 11px; color: var(--text-dim); letter-spacing: 1px;
+  }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .class-avg-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 16px; border-radius: 12px;
+    background: rgba(0,212,255,0.06);
+    border: 1px solid rgba(0,212,255,0.15);
+  }
+  .class-avg-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  .class-avg-value {
+    font-family: var(--mono); font-size: 24px; font-weight: 800;
+    color: var(--cyan); text-shadow: 0 0 15px rgba(0,212,255,0.4);
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-dim);
+  }
+  .status-dot.on {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 4px var(--green); }
+    50% { box-shadow: 0 0 12px var(--green); }
+  }
+  .clock { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+
+  /* ── Layout ──────────────────────────────────────────────────── */
+  .dashboard {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+    padding: 16px;
+    height: calc(100vh - 60px);
+  }
+
+  /* ── Person Cards ────────────────────────────────────────────── */
+  .person-cards {
+    grid-column: 1 / -1;
+    display: flex; gap: 12px; overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .person-cards::-webkit-scrollbar { height: 3px; }
+  .person-cards::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.15); border-radius: 2px; }
+
+  .person-card {
+    flex: 0 0 240px; padding: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    backdrop-filter: blur(16px);
+    transition: border-color 0.3s;
+  }
+  .person-card:hover { border-color: rgba(0,212,255,0.25); }
+  .person-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .person-name {
+    font-size: 14px; font-weight: 700; color: var(--text);
+    max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .person-score {
+    font-family: var(--mono); font-size: 22px; font-weight: 800;
+    line-height: 1;
+  }
+  .person-stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    margin-bottom: 10px;
+  }
+  .person-stat {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .person-stat .val { color: var(--text); font-weight: 600; }
+  .sparkline-container {
+    height: 30px; width: 100%;
+    position: relative;
+  }
+  .sparkline-container canvas { width: 100%; height: 100%; }
+  .time-on-task {
+    margin-top: 8px;
+    height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.06);
+    overflow: hidden;
+  }
+  .time-on-task-fill {
+    height: 100%; border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── Event Log ───────────────────────────────────────────────── */
+  .event-log {
+    grid-column: 1;
+    display: flex; flex-direction: column;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--cyan);
+  }
+  .filter-row {
+    display: flex; gap: 6px;
+  }
+  .filter-btn {
+    padding: 3px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
+    background: transparent; color: var(--text-dim); cursor: pointer;
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--cyan); color: var(--cyan);
+    background: rgba(0,212,255,0.06);
+  }
+  .event-list {
+    flex: 1; overflow-y: auto; padding: 8px;
+  }
+  .event-list::-webkit-scrollbar { width: 3px; }
+  .event-list::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.15); border-radius: 2px; }
+
+  .event-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 10px; border-radius: 8px;
+    margin-bottom: 4px;
+    transition: background 0.2s;
+    animation: event-in 0.3s ease;
+  }
+  .event-item:hover { background: rgba(255,255,255,0.02); }
+  @keyframes event-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .event-icon {
+    font-size: 16px; flex-shrink: 0;
+    width: 24px; text-align: center;
+  }
+  .event-body { flex: 1; min-width: 0; }
+  .event-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 2px;
+  }
+  .event-time {
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .event-name {
+    font-size: 12px; font-weight: 700; color: var(--text);
+  }
+  .event-msg {
+    font-size: 11px; color: var(--text-dim); line-height: 1.4;
+  }
+  .event-severity-danger { border-left: 2px solid var(--red); }
+  .event-severity-warning { border-left: 2px solid var(--amber); }
+  .event-severity-positive { border-left: 2px solid var(--green); }
+  .event-severity-info { border-left: 2px solid var(--blue); }
+
+  /* ── Alerts Panel ────────────────────────────────────────────── */
+  .alerts-panel {
+    grid-column: 2;
+    display: flex; flex-direction: column;
+    gap: 12px;
+  }
+  .alerts-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .alerts-list {
+    padding: 8px; max-height: 200px; overflow-y: auto;
+  }
+  .alert-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 8px;
+    margin-bottom: 6px;
+    background: rgba(255,51,102,0.05);
+    border: 1px solid rgba(255,51,102,0.12);
+    animation: alert-pulse 2s ease-in-out infinite alternate;
+  }
+  @keyframes alert-pulse {
+    from { border-color: rgba(255,51,102,0.12); }
+    to { border-color: rgba(255,51,102,0.3); }
+  }
+  .alert-urgency {
+    width: 6px; height: 32px; border-radius: 3px; flex-shrink: 0;
+  }
+  .alert-urgency.high { background: var(--red); box-shadow: 0 0 8px rgba(255,51,102,0.4); }
+  .alert-urgency.medium { background: var(--amber); }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-name { font-size: 13px; font-weight: 700; }
+  .alert-msg { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .no-alerts {
+    padding: 20px; text-align: center;
+    font-size: 12px; color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  /* ── Timeline ────────────────────────────────────────────────── */
+  .timeline-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden; flex: 1;
+  }
+  .timeline-rows {
+    padding: 8px; overflow-y: auto; max-height: 100%;
+  }
+  .timeline-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 8px; margin-bottom: 4px;
+  }
+  .timeline-name {
+    width: 80px; font-size: 11px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+  .timeline-bar-container {
+    flex: 1; height: 20px; border-radius: 4px;
+    background: rgba(255,255,255,0.03);
+    position: relative; overflow: hidden;
+    cursor: crosshair;
+  }
+  .timeline-bar-container canvas {
+    width: 100%; height: 100%;
+    display: block;
+  }
+  .timeline-tooltip {
+    position: fixed; z-index: 200;
+    padding: 6px 10px; border-radius: 6px;
+    background: rgba(3,7,18,0.95);
+    border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text); pointer-events: none;
+    display: none; white-space: nowrap;
+  }
+
+  /* ── Empty State ─────────────────────────────────────────────── */
+  .empty-state {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 200px; color: var(--text-dim);
+    font-size: 13px; text-align: center;
+    gap: 8px;
+  }
+  .empty-state .icon { font-size: 32px; opacity: 0.3; }
+
+  /* ── Scrollbar ───────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.12); border-radius: 2px; }
+
+  body { animation: boot 0.8s ease; }
+  @keyframes boot { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── Mode Toggle ─────────────────────────────────────────────── */
+  .mode-toggle {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .mode-btn {
+    padding: 6px 14px; border-radius: 8px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: transparent; color: var(--text-dim);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .mode-btn:hover { border-color: rgba(255,255,255,0.15); color: var(--text); }
+  .mode-btn.active {
+    border-color: var(--cyan); color: var(--cyan);
+    background: rgba(0,212,255,0.08);
+    box-shadow: 0 0 12px rgba(0,212,255,0.1);
+  }
+  .mode-btn.meeting-active {
+    border-color: var(--purple); color: var(--purple);
+    background: rgba(168,85,247,0.08);
+    box-shadow: 0 0 12px rgba(168,85,247,0.1);
+  }
+
+  /* ── Meeting Panels ──────────────────────────────────────────── */
+  .meeting-panels { display: none; }
+  .meeting-panels.show {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "transcript   behavioral"
+      "reactions    insights"
+      "moments      insights"
+      "dynamics     heatmap"
+      "summary      summary";
+    gap: 12px;
+    grid-column: 1 / -1;
+  }
+
+  .meeting-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  .meeting-transcript-panel { grid-area: transcript; max-height: 280px; }
+  .meeting-behavioral-panel { grid-area: behavioral; max-height: 280px; }
+  .meeting-reactions-panel { grid-area: reactions; max-height: 250px; }
+  .meeting-moments-panel { grid-area: moments; max-height: 250px; }
+  .meeting-insights-panel { grid-area: insights; max-height: none; }
+  .meeting-dynamics-panel { grid-area: dynamics; max-height: 300px; }
+  .meeting-heatmap-panel { grid-area: heatmap; max-height: 300px; }
+  .meeting-summary-panel { grid-area: summary; }
+
+  .transcript-list {
+    flex: 1; overflow-y: auto; padding: 8px;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .transcript-item {
+    padding: 6px 10px; border-radius: 6px;
+    margin-bottom: 4px; line-height: 1.5;
+    animation: event-in 0.3s ease;
+  }
+  .transcript-item:hover { background: rgba(255,255,255,0.02); }
+  .transcript-time {
+    color: var(--text-dim); font-size: 10px;
+    margin-right: 6px;
+  }
+  .transcript-speaker {
+    font-weight: 700; margin-right: 4px;
+  }
+  .transcript-text { color: var(--text); }
+
+  /* Speaker colors */
+  .speaker-0 { color: var(--cyan); }
+  .speaker-1 { color: var(--green); }
+  .speaker-2 { color: var(--purple); }
+  .speaker-3 { color: var(--amber); }
+  .speaker-4 { color: var(--blue); }
+
+  .reaction-list {
+    flex: 1; overflow-y: auto; padding: 8px;
+  }
+  .reaction-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 8px; border-radius: 6px;
+    margin-bottom: 3px; font-size: 11px;
+  }
+  .reaction-row:hover { background: rgba(255,255,255,0.02); }
+  .reaction-emoji { font-size: 14px; width: 20px; text-align: center; }
+  .reaction-name { font-weight: 600; width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reaction-delta {
+    font-family: var(--mono); font-weight: 700; font-size: 11px;
+    width: 50px; text-align: right;
+  }
+  .reaction-delta.pos { color: var(--green); }
+  .reaction-delta.neg { color: var(--red); }
+
+  .moment-list {
+    flex: 1; overflow-y: auto; padding: 8px;
+  }
+  .moment-item {
+    padding: 8px 10px; border-radius: 8px;
+    margin-bottom: 6px;
+    border-left: 3px solid var(--purple);
+    background: rgba(168,85,247,0.04);
+  }
+  .moment-meta {
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text-dim); margin-bottom: 4px;
+  }
+  .moment-desc { font-size: 11px; color: var(--text); line-height: 1.4; }
+
+  .summary-content {
+    padding: 16px; font-size: 12px; line-height: 1.7;
+    white-space: pre-wrap; color: var(--text);
+  }
+
+  /* Speaker indicator in header */
+  .speaker-indicator {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 8px;
+    background: rgba(168,85,247,0.06);
+    border: 1px solid rgba(168,85,247,0.15);
+    font-family: var(--mono); font-size: 11px;
+    color: var(--purple);
+    transition: all 0.3s;
+  }
+  .speaker-indicator .speaker-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--purple);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .speaker-indicator.inactive {
+    border-color: rgba(255,255,255,0.06);
+    background: transparent;
+    color: var(--text-dim);
+  }
+  .speaker-indicator.inactive .speaker-dot {
+    background: var(--text-dim);
+    animation: none;
+  }
+
+  /* ── Behavioral Intelligence Panel ────────────────────────────── */
+  .behavioral-person {
+    padding: 8px 10px; margin-bottom: 6px;
+    border-radius: 8px; background: rgba(255,255,255,0.02);
+  }
+  .behavioral-person-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .behavioral-person-name {
+    font-size: 12px; font-weight: 700; color: var(--text);
+  }
+  .behavioral-flags {
+    display: flex; flex-wrap: wrap; gap: 4px;
+  }
+  .behavioral-flag {
+    padding: 2px 8px; border-radius: 10px;
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .behavioral-flag.negative {
+    background: rgba(255,51,102,0.1); color: var(--red);
+    border: 1px solid rgba(255,51,102,0.2);
+  }
+  .behavioral-flag.positive {
+    background: rgba(0,255,136,0.1); color: var(--green);
+    border: 1px solid rgba(0,255,136,0.2);
+  }
+  .behavioral-flag.neutral {
+    background: rgba(77,142,255,0.1); color: var(--blue);
+    border: 1px solid rgba(77,142,255,0.2);
+  }
+  .behavioral-scores {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  .bscore-row {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10px; color: var(--text-dim);
+  }
+  .bscore-label { width: 70px; flex-shrink: 0; }
+  .bscore-bar {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: rgba(255,255,255,0.06); overflow: hidden;
+  }
+  .bscore-bar-fill {
+    height: 100%; border-radius: 3px; transition: width 0.5s ease;
+  }
+  .bscore-val {
+    font-family: var(--mono); font-weight: 700; width: 26px;
+    text-align: right; font-size: 10px;
+  }
+
+  /* ── Interpersonal Dynamics Panel ─────────────────────────────── */
+  .dynamics-section {
+    padding: 8px 10px; margin-bottom: 6px;
+  }
+  .dynamics-section-title {
+    font-family: var(--mono); font-size: 9px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 6px;
+  }
+  .gaze-matrix {
+    display: inline-grid; gap: 2px;
+    font-family: var(--mono); font-size: 9px;
+  }
+  .gaze-cell {
+    width: 28px; height: 20px; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; font-weight: 700; color: var(--text);
+  }
+  .gaze-label {
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 4px; font-size: 9px; color: var(--text-dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rapport-pair {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 0; font-size: 11px;
+  }
+  .rapport-pair .names { color: var(--text); font-weight: 600; }
+  .rapport-pair .score {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    color: var(--green);
+  }
+  .dominance-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 3px 0; font-size: 11px;
+  }
+  .dominance-rank {
+    font-family: var(--mono); font-size: 10px; font-weight: 800;
+    color: var(--amber); width: 18px; text-align: center;
+  }
+  .dominance-bar {
+    flex: 1; height: 5px; border-radius: 3px;
+    background: rgba(255,255,255,0.06); overflow: hidden;
+  }
+  .dominance-bar-fill {
+    height: 100%; border-radius: 3px;
+    background: linear-gradient(90deg, var(--amber), var(--purple));
+    transition: width 0.5s ease;
+  }
+
+  /* ── Real-time Insights Feed ──────────────────────────────────── */
+  .insights-feed {
+    flex: 1; overflow-y: auto; padding: 8px;
+  }
+  .insight-item {
+    padding: 8px 10px; border-radius: 8px;
+    margin-bottom: 6px; line-height: 1.5;
+    font-size: 11px; color: var(--text);
+    animation: event-in 0.3s ease;
+  }
+  .insight-item.severity-red {
+    border-left: 3px solid var(--red);
+    background: rgba(255,51,102,0.04);
+  }
+  .insight-item.severity-amber {
+    border-left: 3px solid var(--amber);
+    background: rgba(255,170,0,0.04);
+  }
+  .insight-item.severity-green {
+    border-left: 3px solid var(--green);
+    background: rgba(0,255,136,0.04);
+  }
+  .insight-item.severity-blue {
+    border-left: 3px solid var(--blue);
+    background: rgba(77,142,255,0.04);
+  }
+  .insight-time {
+    font-family: var(--mono); font-size: 9px;
+    color: var(--text-dim); margin-right: 6px;
+  }
+
+  /* ── Engagement Heatmap ───────────────────────────────────────── */
+  .heatmap-container {
+    padding: 8px; overflow: auto;
+  }
+  .heatmap-row {
+    display: flex; align-items: center; gap: 4px;
+    margin-bottom: 2px;
+  }
+  .heatmap-name {
+    width: 70px; font-size: 10px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex-shrink: 0; text-align: right; padding-right: 6px;
+  }
+  .heatmap-cells {
+    display: flex; gap: 1px; flex: 1;
+  }
+  .heatmap-cell {
+    flex: 1; min-width: 6px; height: 18px; border-radius: 2px;
+    cursor: crosshair; transition: opacity 0.2s;
+  }
+  .heatmap-cell:hover { opacity: 0.7; }
+  .heatmap-time-axis {
+    display: flex; align-items: center; gap: 0;
+    margin-left: 74px; margin-top: 4px;
+  }
+  .heatmap-time-label {
+    flex: 1; font-family: var(--mono); font-size: 8px;
+    color: var(--text-dim); text-align: center;
+  }
+
+  /* ── Enhanced Meeting Summary ─────────────────────────────────── */
+  .intel-report {
+    padding: 16px; font-size: 12px;
+  }
+  .intel-section {
+    margin-bottom: 16px;
+  }
+  .intel-section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .intel-section-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase; color: var(--cyan);
+  }
+  .intel-section-toggle {
+    font-size: 10px; color: var(--text-dim);
+    transition: transform 0.2s;
+  }
+  .intel-section-body {
+    line-height: 1.7; color: var(--text);
+  }
+  .intel-section.collapsed .intel-section-body { display: none; }
+  .intel-section.collapsed .intel-section-toggle { transform: rotate(-90deg); }
+
+  .speaker-analysis-table {
+    width: 100%; border-collapse: collapse;
+    font-family: var(--mono); font-size: 10px;
+  }
+  .speaker-analysis-table th {
+    text-align: left; padding: 6px 8px;
+    color: var(--text-dim); font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .speaker-analysis-table td {
+    padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+  .effectiveness-gauge {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0;
+  }
+  .gauge-ring {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 20px; font-weight: 800;
+    border: 4px solid var(--border);
+    position: relative;
+  }
+  .gauge-label {
+    font-size: 11px; color: var(--text-dim);
+  }
+  .hidden-signal {
+    padding: 6px 10px; border-radius: 6px;
+    margin-bottom: 4px; font-size: 11px;
+    border-left: 2px solid var(--amber);
+    background: rgba(255,170,0,0.04);
+    line-height: 1.5;
+  }
+  .recommendation-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 6px 0; font-size: 11px; line-height: 1.5;
+  }
+  .recommendation-icon { flex-shrink: 0; }
+
+  /* ── Responsive Meeting Grid ──────────────────────────────────── */
+  @media (max-width: 900px) {
+    .meeting-panels.show {
+      grid-template-columns: 1fr !important;
+      grid-template-areas:
+        "transcript"
+        "behavioral"
+        "reactions"
+        "moments"
+        "insights"
+        "dynamics"
+        "heatmap"
+        "summary" !important;
+    }
+    .meeting-insights-panel { max-height: 300px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div>
+      <h1>NEXUS DASHBOARD</h1>
+      <div class="subtitle">Engagement Intelligence • Real-time</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="class-avg-pill">
+      <div>
+        <div class="class-avg-label">Class Engagement</div>
+        <div class="class-avg-value" id="classAvg">0</div>
+      </div>
+    </div>
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="classroomModeBtn" onclick="setMode('classroom')">Classroom</button>
+      <button class="mode-btn" id="meetingModeBtn" onclick="setMode('meeting')">Meeting</button>
+    </div>
+    <div class="speaker-indicator inactive" id="speakerIndicator">
+      <div class="speaker-dot"></div>
+      <span id="speakerLabel">No speaker</span>
+    </div>
+    <div class="status-dot" id="statusDot"></div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="dashboard">
+  <!-- Person Cards Row -->
+  <div class="person-cards" id="personCards">
+    <div class="empty-state" style="width:100%">
+      <div class="icon">👤</div>
+      <div>Waiting for students...</div>
+    </div>
+  </div>
+
+  <!-- Event Log -->
+  <div class="event-log">
+    <div class="panel-header">
+      <div class="panel-title">Event Log</div>
+      <div class="filter-row">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">All</button>
+        <button class="filter-btn" data-filter="warning" onclick="setFilter('warning', this)">⚠️ Warn</button>
+        <button class="filter-btn" data-filter="danger" onclick="setFilter('danger', this)">🔴 Danger</button>
+        <button class="filter-btn" data-filter="positive" onclick="setFilter('positive', this)">🟢 Good</button>
+      </div>
+    </div>
+    <div class="event-list" id="eventList">
+      <div class="empty-state">
+        <div class="icon">📋</div>
+        <div>No events yet — start a session</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Alerts + Behavioral Intelligence + Timeline -->
+  <div class="alerts-panel">
+    <div class="alerts-card">
+      <div class="panel-header">
+        <div class="panel-title">🚨 Active Alerts</div>
+        <span id="alertCount" style="font-family:var(--mono);font-size:11px;color:var(--red)"></span>
+      </div>
+      <div class="alerts-list" id="alertsList">
+        <div class="no-alerts">No active alerts</div>
+      </div>
+    </div>
+
+    <div class="alerts-card" id="classroomBehavioralPanel">
+      <div class="panel-header">
+        <div class="panel-title">🧠 Behavioral Intelligence</div>
+        <span id="classroomBehavioralCount" style="font-family:var(--mono);font-size:11px;color:var(--purple)"></span>
+      </div>
+      <div id="classroomBehavioralList" style="max-height:280px;overflow-y:auto;padding:8px">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">🧠</div>
+          <div>Analyzing behavioral signals...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline-card">
+      <div class="panel-header">
+        <div class="panel-title">📊 Timeline</div>
+      </div>
+      <div class="timeline-rows" id="timelineRows">
+        <div class="empty-state" style="height:100px">
+          <div class="icon">📈</div>
+          <div>Timeline will appear here</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meeting Mode Panels -->
+  <div class="meeting-panels" id="meetingPanels">
+    <!-- Row 1: Transcript + Behavioral -->
+    <div class="meeting-panel meeting-transcript-panel">
+      <div class="panel-header">
+        <div class="panel-title">Live Transcript</div>
+        <span id="utteranceCount" style="font-family:var(--mono);font-size:11px;color:var(--purple)"></span>
+      </div>
+      <div class="transcript-list" id="transcriptList">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">🎤</div>
+          <div>Waiting for speech...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meeting-panel meeting-behavioral-panel">
+      <div class="panel-header">
+        <div class="panel-title">Behavioral Intelligence</div>
+        <span id="behavioralCount" style="font-family:var(--mono);font-size:11px;color:var(--red)"></span>
+      </div>
+      <div id="behavioralList" style="flex:1;overflow-y:auto;padding:8px">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">🧠</div>
+          <div>Analyzing behavioral signals...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Reactions + Moments (left col), Insights (right col, spans 2 rows) -->
+    <div class="meeting-panel meeting-reactions-panel">
+      <div class="panel-header">
+        <div class="panel-title">Reactions</div>
+      </div>
+      <div class="reaction-list" id="reactionList">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">💬</div>
+          <div>Reactions appear here</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meeting-panel meeting-insights-panel">
+      <div class="panel-header">
+        <div class="panel-title">Real-time Insights</div>
+        <span id="insightCount" style="font-family:var(--mono);font-size:11px;color:var(--amber)"></span>
+      </div>
+      <div class="insights-feed" id="insightsFeed">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">💡</div>
+          <div>Insights will appear as signals are detected...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meeting-panel meeting-moments-panel">
+      <div class="panel-header">
+        <div class="panel-title">Key Moments</div>
+        <span id="momentCount" style="font-family:var(--mono);font-size:11px;color:var(--amber)"></span>
+      </div>
+      <div class="moment-list" id="momentList">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">⚡</div>
+          <div>Key moments auto-detected</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Dynamics + Heatmap -->
+    <div class="meeting-panel meeting-dynamics-panel">
+      <div class="panel-header">
+        <div class="panel-title">Interpersonal Dynamics</div>
+      </div>
+      <div id="dynamicsContent" style="flex:1;overflow-y:auto;padding:0">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">🔗</div>
+          <div>Mapping interpersonal dynamics...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meeting-panel meeting-heatmap-panel">
+      <div class="panel-header">
+        <div class="panel-title">Engagement Heatmap</div>
+      </div>
+      <div class="heatmap-container" id="heatmapContainer">
+        <div class="empty-state" style="height:80px">
+          <div class="icon">🗺️</div>
+          <div>Heatmap builds over time...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: Summary (full width, shown when meeting stops) -->
+    <div class="meeting-panel meeting-summary-panel" id="summaryPanel" style="display:none">
+      <div class="panel-header">
+        <div class="panel-title">Intelligence Report</div>
+      </div>
+      <div class="intel-report" id="summaryContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="timeline-tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  NEXUS Dashboard — Real-time engagement monitoring
+// ═══════════════════════════════════════════════════════════════════
+
+let ws = null;
+let currentFilter = 'all';
+let allEvents = [];
+let displayedEventCount = 0;
+
+// ── Score color helper ───────────────────────────────────────────
+function scoreColor(s) {
+  if (s >= 70) return '#00ff88';
+  if (s >= 40) return '#4d8eff';
+  return '#ff3366';
+}
+
+function scoreColorDim(s, a = 0.2) {
+  if (s >= 70) return `rgba(0,255,136,${a})`;
+  if (s >= 40) return `rgba(77,142,255,${a})`;
+  return `rgba(255,51,102,${a})`;
+}
+
+// ── Clock ────────────────────────────────────────────────────────
+setInterval(() => {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-US', { hour12: false });
+}, 1000);
+
+// ── Filter ───────────────────────────────────────────────────────
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEvents();
+}
+
+// ── Format timestamp ─────────────────────────────────────────────
+function fmtTime(ts) {
+  const d = new Date(ts * 1000);
+  return d.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+// ── Render Events ────────────────────────────────────────────────
+function renderEvents() {
+  const el = document.getElementById('eventList');
+  const filtered = currentFilter === 'all'
+    ? allEvents
+    : allEvents.filter(e => e.severity === currentFilter);
+
+  if (filtered.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">📋</div><div>No ${currentFilter === 'all' ? '' : currentFilter + ' '}events</div></div>`;
+    return;
+  }
+
+  // Only render last 200 events
+  const toShow = filtered.slice(-200);
+  el.innerHTML = toShow.map(e => `
+    <div class="event-item event-severity-${e.severity}">
+      <div class="event-icon">${e.icon}</div>
+      <div class="event-body">
+        <div class="event-header">
+          <span class="event-time">${fmtTime(e.timestamp)}</span>
+          <span class="event-name">${esc(e.name)}</span>
+        </div>
+        <div class="event-msg">${esc(e.message)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Auto-scroll to bottom
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Render Person Cards ──────────────────────────────────────────
+function renderPersonCards(summaries) {
+  const el = document.getElementById('personCards');
+  const entries = Object.values(summaries);
+
+  if (entries.length === 0) {
+    el.innerHTML = `<div class="empty-state" style="width:100%"><div class="icon">👤</div><div>Waiting for students...</div></div>`;
+    return;
+  }
+
+  el.innerHTML = entries.map(s => {
+    const sc = scoreColor(s.composite);
+    const taskPct = Math.round(s.time_on_task);
+    return `
+    <div class="person-card">
+      <div class="person-card-header">
+        <div class="person-name">${esc(s.name)}</div>
+        <div class="person-score" style="color:${sc}">${Math.round(s.composite)}</div>
+      </div>
+      <div class="person-stats">
+        <div class="person-stat">⚠️ <span class="val">${s.warning_count}</span> warn</div>
+        <div class="person-stat">🔴 <span class="val">${s.danger_count}</span> danger</div>
+        <div class="person-stat">🌟 <span class="val">${s.positive_count}</span> good</div>
+        <div class="person-stat">🎯 <span class="val">${taskPct}%</span> on-task</div>
+      </div>
+      <div class="sparkline-container"><canvas id="spark-${s.person_id}" height="30"></canvas></div>
+      <div class="person-stats" style="margin-top:6px">
+        <div class="person-stat">Best: <span class="val" style="color:var(--green)">${Math.round(s.best_score)}</span></div>
+        <div class="person-stat">Worst: <span class="val" style="color:var(--red)">${Math.round(s.worst_score)}</span></div>
+      </div>
+      <div class="time-on-task">
+        <div class="time-on-task-fill" style="width:${taskPct}%;background:${sc}"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Draw sparklines
+  entries.forEach(s => {
+    const canvas = document.getElementById(`spark-${s.person_id}`);
+    if (!canvas || !s.trend || s.trend.length < 2) return;
+    drawSparkline(canvas, s.trend);
+  });
+}
+
+function drawSparkline(canvas, data) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = 60;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const pad = 4;
+
+  const min = Math.min(...data) - 5;
+  const max = Math.max(...data) + 5;
+  const range = max - min || 1;
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(0,212,255,0.15)');
+  grad.addColorStop(1, 'rgba(0,212,255,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(pad, h);
+  data.forEach((v, i) => {
+    const x = pad + (i / (data.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    ctx.lineTo(x, y);
+  });
+  ctx.lineTo(w - pad, h);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = pad + (i / (data.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // End dot
+  if (data.length > 0) {
+    const last = data[data.length - 1];
+    const x = w - pad;
+    const y = h - pad - ((last - min) / range) * (h - pad * 2);
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = scoreColor(last);
+    ctx.fill();
+  }
+}
+
+// ── Render Alerts ────────────────────────────────────────────────
+function renderAlerts(alerts) {
+  const el = document.getElementById('alertsList');
+  const countEl = document.getElementById('alertCount');
+  countEl.textContent = alerts.length > 0 ? `${alerts.length} active` : '';
+
+  if (alerts.length === 0) {
+    el.innerHTML = '<div class="no-alerts">✅ No active alerts</div>';
+    return;
+  }
+
+  el.innerHTML = alerts.map(a => `
+    <div class="alert-item">
+      <div class="alert-urgency ${a.severity === 'danger' ? 'high' : 'medium'}"></div>
+      <div class="alert-body">
+        <div class="alert-name">${a.icon} ${esc(a.name)}</div>
+        <div class="alert-msg">${esc(a.message)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Render Timeline ──────────────────────────────────────────────
+function renderTimeline(timelines) {
+  const el = document.getElementById('timelineRows');
+  const entries = Object.entries(timelines);
+
+  if (entries.length === 0) {
+    el.innerHTML = `<div class="empty-state" style="height:100px"><div class="icon">📈</div><div>Timeline will appear here</div></div>`;
+    return;
+  }
+
+  el.innerHTML = entries.map(([pid, tl]) => `
+    <div class="timeline-row">
+      <div class="timeline-name">${esc(tl.name)}</div>
+      <div class="timeline-bar-container" data-pid="${pid}">
+        <canvas id="tl-${pid}" height="20"></canvas>
+      </div>
+    </div>
+  `).join('');
+
+  // Draw timeline bars
+  entries.forEach(([pid, tl]) => {
+    const canvas = document.getElementById(`tl-${pid}`);
+    if (!canvas || !tl.data || tl.data.length < 2) return;
+    drawTimeline(canvas, tl.data, pid);
+  });
+}
+
+function drawTimeline(canvas, data, pid) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = 40;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+
+  if (data.length < 2) return;
+
+  const segW = Math.max(2, w / data.length);
+
+  data.forEach(([ts, score], i) => {
+    const x = (i / data.length) * w;
+    ctx.fillStyle = scoreColorDim(score, 0.6);
+    ctx.fillRect(x, 0, segW + 1, h);
+  });
+
+  // Add hover events
+  const container = canvas.parentElement;
+  container.onmousemove = (e) => {
+    const rect = container.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left) / rect.width;
+    const idx = Math.min(Math.floor(xPct * data.length), data.length - 1);
+    if (idx >= 0 && idx < data.length) {
+      const [ts, score] = data[idx];
+      const tooltip = document.getElementById('tooltip');
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY - 30) + 'px';
+      tooltip.textContent = `${fmtTime(ts)} — Score: ${score}`;
+    }
+  };
+  container.onmouseleave = () => {
+    document.getElementById('tooltip').style.display = 'none';
+  };
+}
+
+// ── Escape HTML ──────────────────────────────────────────────────
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ── WebSocket Connection ─────────────────────────────────────────
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws/dashboard`);
+
+  ws.onopen = () => {
+    document.getElementById('statusDot').className = 'status-dot on';
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+
+      // Class average
+      const avg = data.class_average || 0;
+      const avgEl = document.getElementById('classAvg');
+      avgEl.textContent = Math.round(avg);
+      avgEl.style.color = scoreColor(avg);
+
+      // Events
+      if (data.events && data.events.length > 0) {
+        allEvents = allEvents.concat(data.events);
+        // Keep max 1000
+        if (allEvents.length > 1000) allEvents = allEvents.slice(-1000);
+        renderEvents();
+      }
+
+      // Person summaries
+      if (data.summaries) {
+        renderPersonCards(data.summaries);
+      }
+
+      // Timeline
+      if (data.timelines) {
+        renderTimeline(data.timelines);
+      }
+
+      // Alerts
+      if (data.alerts) {
+        renderAlerts(data.alerts);
+      }
+    } catch (err) {
+      console.error('WS parse error:', err);
+    }
+  };
+
+  ws.onclose = () => {
+    document.getElementById('statusDot').className = 'status-dot';
+    setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  MEETING MODE
+// ═══════════════════════════════════════════════════════════════════
+
+let meetingWs = null;
+let currentMode = 'classroom';
+let meetingActive = false;
+const speakerColors = {};
+let speakerColorIdx = 0;
+
+function getSpeakerColor(name) {
+  if (!speakerColors[name]) {
+    speakerColors[name] = speakerColorIdx++;
+  }
+  return `speaker-${speakerColors[name] % 5}`;
+}
+
+const emotionEmojis = {
+  happy: '😊', neutral: '😐', confused: '🤔',
+  sad: '😔', distracted: '😤',
+};
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('classroomModeBtn').className = 'mode-btn' + (mode === 'classroom' ? ' active' : '');
+  document.getElementById('meetingModeBtn').className = 'mode-btn' + (mode === 'meeting' ? ' meeting-active' : '');
+
+  const meetingPanels = document.getElementById('meetingPanels');
+
+  if (mode === 'meeting') {
+    if (!meetingActive) {
+      // Start meeting mode
+      fetch('/meeting/start', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+          if (data.message) {
+            meetingActive = true;
+            meetingPanels.classList.add('show');
+            connectMeetingWS();
+            startBehavioralPolling();
+            // Reset heatmap and insights for new meeting
+            heatmapData = {};
+            renderedInsightIds = new Set();
+          }
+        })
+        .catch(err => {
+          alert('Start a session first to enable meeting mode');
+          setMode('classroom');
+        });
+    } else {
+      meetingPanels.classList.add('show');
+    }
+  } else {
+    if (meetingActive) {
+      stopBehavioralPolling();
+      fetch('/meeting/stop', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+          meetingActive = false;
+          // Render full intelligence report or plain summary
+          if (data.intelligence_report) {
+            renderIntelligenceReport(data.intelligence_report);
+          } else if (data.summary) {
+            renderIntelligenceReport(data.summary);
+          }
+          if (meetingWs) { meetingWs.close(); meetingWs = null; }
+        });
+    }
+    meetingPanels.classList.remove('show');
+  }
+}
+
+function connectMeetingWS() {
+  if (meetingWs) meetingWs.close();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  meetingWs = new WebSocket(`${proto}//${location.host}/ws/meeting`);
+
+  meetingWs.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      if (!data.active) return;
+
+      // Speaker indicator
+      const si = document.getElementById('speakerIndicator');
+      const sl = document.getElementById('speakerLabel');
+      if (data.speaker) {
+        si.className = 'speaker-indicator';
+        sl.textContent = data.speaker.name + ' speaking';
+      } else {
+        si.className = 'speaker-indicator inactive';
+        sl.textContent = 'No speaker';
+      }
+
+      // Transcript
+      if (data.recent_utterances) {
+        renderTranscript(data.recent_utterances);
+      }
+
+      // Key moments
+      if (data.key_moments) {
+        renderMoments(data.key_moments);
+      }
+
+      // Attention scores as reactions
+      if (data.attention_scores) {
+        renderAttentionScores(data.attention_scores);
+      }
+    } catch (err) {
+      console.error('Meeting WS error:', err);
+    }
+  };
+
+  meetingWs.onclose = () => {
+    if (meetingActive) setTimeout(connectMeetingWS, 3000);
+  };
+  meetingWs.onerror = () => meetingWs.close();
+}
+
+function renderTranscript(utterances) {
+  const el = document.getElementById('transcriptList');
+  const countEl = document.getElementById('utteranceCount');
+  countEl.textContent = utterances.length > 0 ? `${utterances.length} utterances` : '';
+
+  if (utterances.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">🎤</div><div>Waiting for speech...</div></div>';
+    return;
+  }
+
+  el.innerHTML = utterances.map(u => {
+    const ts = u.started_at ? fmtTime(u.started_at) : '--:--:--';
+    const sc = getSpeakerColor(u.speaker_name || 'Unknown');
+    return `
+      <div class="transcript-item">
+        <span class="transcript-time">${ts}</span>
+        <span class="transcript-speaker ${sc}">${esc(u.speaker_name || 'Unknown')}:</span>
+        <span class="transcript-text">"${esc(u.text)}"</span>
+      </div>`;
+  }).join('');
+
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderAttentionScores(scores) {
+  const el = document.getElementById('reactionList');
+  const entries = Object.values(scores);
+
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">👀</div><div>Attention tracking active</div></div>';
+    return;
+  }
+
+  el.innerHTML = entries.map(s => {
+    const score = Math.round(s.score);
+    const color = score >= 70 ? 'var(--green)' : score >= 40 ? 'var(--blue)' : 'var(--red)';
+    const emoji = score >= 70 ? '👀' : score >= 40 ? '😐' : '😶';
+    return `
+      <div class="reaction-row">
+        <div class="reaction-emoji">${emoji}</div>
+        <div class="reaction-name">${esc(s.name)}</div>
+        <div style="flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.06);margin:0 8px">
+          <div style="height:100%;width:${score}%;border-radius:2px;background:${color};transition:width 0.5s"></div>
+        </div>
+        <div style="font-family:var(--mono);font-size:11px;font-weight:700;color:${color}">${score}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderMoments(moments) {
+  const el = document.getElementById('momentList');
+  const countEl = document.getElementById('momentCount');
+  countEl.textContent = moments.length > 0 ? `${moments.length} flagged` : '';
+
+  if (moments.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">⚡</div><div>Key moments auto-detected</div></div>';
+    return;
+  }
+
+  el.innerHTML = moments.map(m => {
+    const ts = m.timestamp ? fmtTime(m.timestamp) : '--:--:--';
+    const emoji = emotionEmojis[m.emotion] || '😐';
+    const deltaStr = m.engagement_delta > 0 ? `+${m.engagement_delta}` : `${m.engagement_delta}`;
+    const deltaColor = m.engagement_delta > 0 ? 'var(--green)' : 'var(--red)';
+    return `
+      <div class="moment-item">
+        <div class="moment-meta">
+          ${ts} — ${emoji} ${esc(m.person_name)}
+          <span style="color:${deltaColor};font-weight:700;margin-left:6px">${deltaStr}</span>
+        </div>
+        <div class="moment-desc">${esc(m.utterance_text || '')}</div>
+      </div>`;
+  }).join('');
+
+  el.scrollTop = el.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  BEHAVIORAL INTELLIGENCE — Polling & Rendering
+// ═══════════════════════════════════════════════════════════════════
+
+let behavioralPollTimer = null;
+let heatmapData = {}; // { personId: { name, buckets: [{time, score}] } }
+
+function startBehavioralPolling() {
+  if (behavioralPollTimer) return;
+  behavioralPollTimer = setInterval(fetchBehavioralData, 2000);
+  fetchBehavioralData(); // immediate first fetch
+}
+
+function stopBehavioralPolling() {
+  if (behavioralPollTimer) { clearInterval(behavioralPollTimer); behavioralPollTimer = null; }
+}
+
+async function fetchBehavioralData() {
+  try {
+    const [stateRes, dynamicsRes, insightsRes] = await Promise.all([
+      fetch('/api/behavioral/state').then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('/api/behavioral/dynamics').then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('/api/behavioral/insights').then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+
+    // Extract states object → array for rendering
+    if (stateRes && stateRes.states) {
+      const statesArray = Object.entries(stateRes.states).map(([pid, s]) => ({
+        person_id: pid, ...s
+      }));
+      renderBehavioralState(statesArray);
+
+      // Build heatmap from state data
+      const now = Math.floor(Date.now() / 1000);
+      statesArray.forEach(p => {
+        if (!heatmapData[p.person_id]) {
+          heatmapData[p.person_id] = { name: p.name, buckets: [] };
+        }
+        heatmapData[p.person_id].buckets.push({
+          time: now,
+          score: p.engagement || p.confidence || 50
+        });
+        if (heatmapData[p.person_id].buckets.length > 60) {
+          heatmapData[p.person_id].buckets.shift();
+        }
+      });
+      renderHeatmap();
+    }
+
+    // Extract dynamics from wrapper
+    if (dynamicsRes && dynamicsRes.dynamics) {
+      renderDynamics(dynamicsRes.dynamics);
+    }
+
+    // Extract insights array from wrapper
+    if (insightsRes && insightsRes.insights) {
+      renderInsights(insightsRes.insights);
+    }
+  } catch (err) {
+    console.error('Behavioral poll error:', err);
+  }
+}
+
+// ── Behavioral State Panel ──────────────────────────────────────
+function renderBehavioralState(people) {
+  const el = document.getElementById('behavioralList');
+  const countEl = document.getElementById('behavioralCount');
+
+  if (!Array.isArray(people) || people.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">🧠</div><div>Analyzing behavioral signals...</div></div>';
+    countEl.textContent = '';
+    return;
+  }
+
+  countEl.textContent = `${people.length} tracked`;
+
+  el.innerHTML = people.map(p => {
+    const scores = [
+      { key: 'agreement', label: 'Agreement', val: p.agreement || 0, color: barColor(p.agreement, false) },
+      { key: 'confidence', label: 'Confidence', val: p.confidence || 0, color: barColor(p.confidence, false) },
+      { key: 'stress', label: 'Stress', val: p.stress || 0, color: barColor(p.stress, true) },
+      { key: 'discomfort', label: 'Discomfort', val: p.discomfort || 0, color: barColor(p.discomfort, true) },
+      { key: 'skepticism', label: 'Skepticism', val: p.skepticism || 0, color: barColor(p.skepticism, true) },
+      { key: 'deception_risk', label: 'Deception', val: p.deception_risk || 0, color: barColor(p.deception_risk, true) },
+    ];
+
+    const negativeFlags = ['lip_compression','jaw_tension','gaze_aversion','freeze_response','head_shaking',
+      'asymmetric_expression','brow_lowering','chin_retreat','duping_delight','emotion_suppression',
+      'blink_rate_elevated','chin_raise','eye_widening'];
+    const positiveFlags = ['nodding','eyebrow_flash','leaning_forward','duchenne_smile','head_tilt_interest'];
+    const flags = (p.flags || []).map(f => {
+      const label = typeof f === 'string' ? f : (f.label || f);
+      const cls = negativeFlags.includes(label) ? 'negative' : positiveFlags.includes(label) ? 'positive' : 'neutral';
+      const display = label.replace(/_/g, ' ');
+      return `<span class="behavioral-flag ${cls}">${esc(display)}</span>`;
+    }).join('');
+
+    return `
+      <div class="behavioral-person">
+        <div class="behavioral-person-header">
+          <span class="behavioral-person-name">${esc(p.name)}</span>
+          <div class="behavioral-flags">${flags}</div>
+        </div>
+        <div class="behavioral-scores">
+          ${scores.map(s => `
+            <div class="bscore-row">
+              <span class="bscore-label">${s.label}</span>
+              <div class="bscore-bar">
+                <div class="bscore-bar-fill" style="width:${Math.min(100, s.val)}%;background:${s.color}"></div>
+              </div>
+              <span class="bscore-val" style="color:${s.color}">${Math.round(s.val)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// Color helper: for "bad" scores (discomfort/stress), high=red; for "good" (agreement/confidence), high=green
+function barColor(val, inverted) {
+  if (val == null) return 'var(--text-dim)';
+  if (inverted) {
+    if (val >= 60) return 'var(--red)';
+    if (val >= 30) return 'var(--amber)';
+    return 'var(--green)';
+  } else {
+    if (val >= 60) return 'var(--green)';
+    if (val >= 30) return 'var(--blue)';
+    return 'var(--red)';
+  }
+}
+
+// ── Interpersonal Dynamics Panel ────────────────────────────────
+function renderDynamics(data) {
+  const el = document.getElementById('dynamicsContent');
+  if (!data) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">🔗</div><div>Mapping interpersonal dynamics...</div></div>';
+    return;
+  }
+
+  let html = '';
+
+  // Gaze matrix — API returns {observer_name: {target_name: pct}}
+  if (data.gaze_matrix && Object.keys(data.gaze_matrix).length > 0) {
+    const names = [...new Set([
+      ...Object.keys(data.gaze_matrix),
+      ...Object.values(data.gaze_matrix).flatMap(t => Object.keys(t))
+    ])];
+    html += `<div class="dynamics-section">
+      <div class="dynamics-section-title">Gaze Matrix</div>
+      <div class="gaze-matrix" style="grid-template-columns: 60px repeat(${names.length}, 28px)">
+        <div></div>
+        ${names.map(n => `<div class="gaze-cell" style="font-size:7px;color:var(--text-dim)">${esc(n.slice(0,4))}</div>`).join('')}
+        ${names.map(from => {
+          const targets = data.gaze_matrix[from] || {};
+          return `<div class="gaze-label">${esc(from.slice(0,6))}</div>` +
+            names.map(to => {
+              if (from === to) return `<div class="gaze-cell" style="background:rgba(255,255,255,0.03)">—</div>`;
+              const val = targets[to] || 0;
+              const intensity = Math.min(1, val / 100);
+              return `<div class="gaze-cell" style="background:rgba(0,212,255,${intensity * 0.6})">${Math.round(val)}</div>`;
+            }).join('');
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Rapport/mirror pairs — API returns [[name_a, name_b, score], ...]
+  if (data.mirror_pairs && data.mirror_pairs.length > 0) {
+    html += `<div class="dynamics-section">
+      <div class="dynamics-section-title">Rapport Indicators</div>
+      ${data.mirror_pairs.map(p => {
+        const [a, b, score] = Array.isArray(p) ? p : [p.person_a, p.person_b, p.mirroring_score || 0];
+        return `<div class="rapport-pair">
+          <span class="names">${esc(a)} ↔ ${esc(b)}</span>
+          <span class="score">${Math.round((score || 0) * 100)}% mirroring</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // Dominance ranking — API returns [{name, dominance_score, ...}]
+  if (data.dominance_ranking && data.dominance_ranking.length > 0) {
+    html += `<div class="dynamics-section">
+      <div class="dynamics-section-title">Dominance Ranking</div>
+      ${data.dominance_ranking.map((d, i) => {
+        const score = d.dominance_score || d.score || 0;
+        return `<div class="dominance-item">
+          <span class="dominance-rank">#${i + 1}</span>
+          <span style="width:70px;font-size:11px;font-weight:600">${esc(d.name)}</span>
+          <div class="dominance-bar">
+            <div class="dominance-bar-fill" style="width:${Math.min(100, score)}%"></div>
+          </div>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--amber);width:26px;text-align:right">${Math.round(score)}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  if (!html) {
+    html = '<div class="empty-state" style="height:80px"><div class="icon">🔗</div><div>Mapping interpersonal dynamics...</div></div>';
+  }
+
+  el.innerHTML = html;
+}
+
+// ── Real-time Insights Feed ─────────────────────────────────────
+let renderedInsightIds = new Set();
+
+function renderInsights(insights) {
+  const el = document.getElementById('insightsFeed');
+  const countEl = document.getElementById('insightCount');
+
+  if (!Array.isArray(insights) || insights.length === 0) {
+    if (renderedInsightIds.size === 0) {
+      el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">💡</div><div>Insights will appear as signals are detected...</div></div>';
+    }
+    countEl.textContent = '';
+    return;
+  }
+
+  countEl.textContent = `${insights.length} signals`;
+
+  // Append only new insights
+  let hasNew = false;
+  insights.forEach(ins => {
+    const id = ins.id || ins.timestamp + ins.text;
+    if (renderedInsightIds.has(id)) return;
+    renderedInsightIds.add(id);
+    hasNew = true;
+
+    // Clear empty state on first insight
+    if (renderedInsightIds.size === 1) el.innerHTML = '';
+
+    const severity = ins.severity || 'blue';
+    const ts = ins.timestamp ? fmtTime(ins.timestamp) : '';
+    const div = document.createElement('div');
+    div.className = `insight-item severity-${severity}`;
+    div.innerHTML = `<span class="insight-time">${ts}</span>${esc(ins.text)}`;
+    el.appendChild(div);
+  });
+
+  if (hasNew) el.scrollTop = el.scrollHeight;
+}
+
+// ── Engagement Heatmap ──────────────────────────────────────────
+function renderHeatmap() {
+  const el = document.getElementById('heatmapContainer');
+  const entries = Object.entries(heatmapData);
+
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">🗺️</div><div>Heatmap builds over time...</div></div>';
+    return;
+  }
+
+  // Find max buckets across all people
+  const maxBuckets = Math.max(...entries.map(([, d]) => d.buckets.length));
+  if (maxBuckets < 2) return;
+
+  let html = entries.map(([pid, d]) => {
+    const cells = d.buckets.map(b => {
+      const s = b.score;
+      const bg = heatmapColor(s);
+      return `<div class="heatmap-cell" style="background:${bg}" title="${fmtTime(b.time)}: ${Math.round(s)}"></div>`;
+    }).join('');
+    return `
+      <div class="heatmap-row">
+        <div class="heatmap-name">${esc(d.name)}</div>
+        <div class="heatmap-cells">${cells}</div>
+      </div>`;
+  }).join('');
+
+  // Time axis (show every ~10th label)
+  const refBuckets = entries[0][1].buckets;
+  const step = Math.max(1, Math.floor(refBuckets.length / 6));
+  html += '<div class="heatmap-time-axis">';
+  for (let i = 0; i < refBuckets.length; i++) {
+    if (i % step === 0) {
+      html += `<div class="heatmap-time-label">${fmtTime(refBuckets[i].time)}</div>`;
+    }
+  }
+  html += '</div>';
+
+  el.innerHTML = html;
+}
+
+function heatmapColor(score) {
+  if (score >= 70) return `rgba(0,255,136,${0.3 + (score - 70) / 100})`;
+  if (score >= 40) return `rgba(77,142,255,${0.2 + (score - 40) / 100})`;
+  return `rgba(255,51,102,${0.3 + (40 - score) / 100})`;
+}
+
+// ── Enhanced Meeting Summary (Intelligence Report) ──────────────
+function renderIntelligenceReport(report) {
+  const el = document.getElementById('summaryContent');
+  const panel = document.getElementById('summaryPanel');
+  panel.style.display = '';
+
+  if (typeof report === 'string') {
+    // Fallback: plain text summary
+    el.innerHTML = `<div style="white-space:pre-wrap;line-height:1.7">${esc(report)}</div>`;
+    return;
+  }
+
+  let html = '';
+
+  // Effectiveness Score gauge
+  if (report.effectiveness_score != null) {
+    const score = Math.round(report.effectiveness_score);
+    const color = scoreColor(score);
+    html += `
+      <div class="intel-section">
+        <div class="effectiveness-gauge">
+          <div class="gauge-ring" style="border-color:${color};color:${color}">${score}</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Meeting Effectiveness</div>
+            <div class="gauge-label">${score >= 70 ? 'Highly effective' : score >= 40 ? 'Moderately effective' : 'Needs improvement'}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // Executive Summary
+  if (report.executive_summary) {
+    html += intelSection('Executive Summary', `<div style="white-space:pre-wrap">${esc(report.executive_summary)}</div>`);
+  }
+
+  // Speaker Analysis
+  if (report.speaker_analysis && report.speaker_analysis.length > 0) {
+    const table = `<table class="speaker-analysis-table">
+      <thead><tr>
+        <th>Speaker</th><th>Talk %</th><th>Engagement</th><th>Sentiment</th><th>Key Topics</th>
+      </tr></thead>
+      <tbody>${report.speaker_analysis.map(s => `<tr>
+        <td style="font-weight:700">${esc(s.name)}</td>
+        <td>${Math.round(s.talk_percentage || 0)}%</td>
+        <td style="color:${scoreColor(s.avg_engagement || 50)}">${Math.round(s.avg_engagement || 0)}</td>
+        <td>${esc(s.sentiment || '—')}</td>
+        <td style="color:var(--text-dim)">${esc((s.key_topics || []).join(', '))}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+    html += intelSection('Speaker Analysis', table);
+  }
+
+  // Power Dynamics
+  if (report.power_dynamics) {
+    html += intelSection('Power Dynamics', `<div style="white-space:pre-wrap">${esc(
+      typeof report.power_dynamics === 'string' ? report.power_dynamics : JSON.stringify(report.power_dynamics, null, 2)
+    )}</div>`);
+  }
+
+  // Hidden Signals
+  if (report.hidden_signals && report.hidden_signals.length > 0) {
+    const signals = report.hidden_signals.map(s =>
+      `<div class="hidden-signal">${esc(typeof s === 'string' ? s : s.text || JSON.stringify(s))}</div>`
+    ).join('');
+    html += intelSection('Hidden Signals', signals);
+  }
+
+  // Recommendations
+  if (report.recommendations && report.recommendations.length > 0) {
+    const recs = report.recommendations.map(r =>
+      `<div class="recommendation-item">
+        <span class="recommendation-icon">→</span>
+        <span>${esc(typeof r === 'string' ? r : r.text || JSON.stringify(r))}</span>
+      </div>`
+    ).join('');
+    html += intelSection('Recommendations', recs);
+  }
+
+  if (!html) {
+    html = '<div style="padding:16px;color:var(--text-dim)">No intelligence report data available.</div>';
+  }
+
+  el.innerHTML = html;
+}
+
+function intelSection(title, body) {
+  return `
+    <div class="intel-section" onclick="this.classList.toggle('collapsed')">
+      <div class="intel-section-header">
+        <span class="intel-section-title">${title}</span>
+        <span class="intel-section-toggle">▼</span>
+      </div>
+      <div class="intel-section-body">${body}</div>
+    </div>`;
+}
+
+// ── Classroom Behavioral Panel ───────────────────────────────────
+// Always poll behavioral state, render to classroom panel when not in meeting
+let classroomBehavioralTimer = null;
+
+function startClassroomBehavioralPolling() {
+  if (classroomBehavioralTimer) return;
+  classroomBehavioralTimer = setInterval(fetchClassroomBehavioral, 2000);
+  fetchClassroomBehavioral();
+}
+
+function stopClassroomBehavioralPolling() {
+  if (classroomBehavioralTimer) { clearInterval(classroomBehavioralTimer); classroomBehavioralTimer = null; }
+}
+
+async function fetchClassroomBehavioral() {
+  try {
+    const res = await fetch('/api/behavioral/state').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (res && res.states) {
+      const arr = Object.entries(res.states).map(([pid, s]) => ({ person_id: pid, ...s }));
+      renderClassroomBehavioral(arr);
+    }
+  } catch (err) { /* ignore */ }
+}
+
+function renderClassroomBehavioral(people) {
+  const el = document.getElementById('classroomBehavioralList');
+  const countEl = document.getElementById('classroomBehavioralCount');
+  if (!el) return;
+
+  if (!Array.isArray(people) || people.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="height:80px"><div class="icon">🧠</div><div>Analyzing behavioral signals...</div></div>';
+    if (countEl) countEl.textContent = '';
+    return;
+  }
+
+  if (countEl) countEl.textContent = `${people.length} tracked`;
+
+  const negativeFlags = ['lip_compression','jaw_tension','gaze_aversion','freeze_response','head_shaking',
+    'asymmetric_expression','brow_lowering','chin_retreat','duping_delight','emotion_suppression',
+    'blink_rate_elevated','chin_raise','eye_widening'];
+  const positiveFlags = ['nodding','eyebrow_flash','leaning_forward','duchenne_smile','head_tilt_interest'];
+
+  el.innerHTML = people.map(p => {
+    const scores = [
+      { label: 'Agreement', val: p.agreement || 0, inv: false },
+      { label: 'Stress', val: p.stress || 0, inv: true },
+      { label: 'Discomfort', val: p.discomfort || 0, inv: true },
+    ];
+    const flags = (p.flags || []).map(f => {
+      const label = typeof f === 'string' ? f : (f.label || f);
+      const cls = negativeFlags.includes(label) ? 'negative' : positiveFlags.includes(label) ? 'positive' : 'neutral';
+      return `<span class="behavioral-flag ${cls}">${esc(label.replace(/_/g, ' '))}</span>`;
+    }).join('');
+
+    return `
+      <div class="behavioral-person">
+        <div class="behavioral-person-header">
+          <span class="behavioral-person-name">${esc(p.name)}</span>
+          <div class="behavioral-flags">${flags}</div>
+        </div>
+        <div class="behavioral-scores">
+          ${scores.map(s => `
+            <div class="bscore-row">
+              <span class="bscore-label">${s.label}</span>
+              <div class="bscore-bar">
+                <div class="bscore-bar-fill" style="width:${Math.min(100, s.val)}%;background:${barColor(s.val, s.inv)}"></div>
+              </div>
+              <span class="bscore-val" style="color:${barColor(s.val, s.inv)}">${Math.round(s.val)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+connectWS();
+startClassroomBehavioralPolling();
+</script>
+</body>
+</html>
